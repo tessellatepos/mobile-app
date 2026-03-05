@@ -1,7 +1,7 @@
 pluginManagement { includeBuild("../node_modules/@react-native/gradle-plugin") }
 plugins { id("com.facebook.react.settings") }
 extensions.configure(com.facebook.react.ReactSettingsExtension){ ex -> ex.autolinkLibrariesFromCommand() }
-rootProject.name = 'tessellate'
+rootProject.name = 'tessellatepos'
 
 include ':app'
 includeBuild('../node_modules/@react-native/gradle-plugin')
@@ -12,7 +12,11 @@ dependencyResolutionManagement {
     // Include only necessary repositories
     google()
     mavenCentral() // Optional, if you need Maven Central
-    maven { url("https://sdk.squareup.com/public/android/") }
-    // It's better to explicitly define the React Native repository if needed
+    maven {
+      url("https://sdk.squareup.com/public/android/")
+    }
+    maven {
+      url = uri("$rootDir/../node_modules/@react-native-async-storage/async-storage/android/local_repo")
+    }
   }
 }
