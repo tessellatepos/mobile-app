@@ -1,4 +1,4 @@
-const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
+const { getDefaultConfig, mergeConfig } = require("@react-native/metro-config");
 
 /**
  * Metro configuration
@@ -6,6 +6,16 @@ const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
  *
  * @type {import('@react-native/metro-config').MetroConfig}
  */
-const config = {};
 
-module.exports = mergeConfig(getDefaultConfig(__dirname), config);
+module.exports = (async () => {
+  const defaultConfig = await getDefaultConfig(__dirname);
+
+  // Ensure Metro can resolve helper files that may be published as .cjs/.mjs
+  defaultConfig.resolver.sourceExts = [
+    ...defaultConfig.resolver.sourceExts,
+    "cjs",
+    "mjs",
+  ];
+
+  return defaultConfig;
+})();
