@@ -6,14 +6,13 @@ import {
   StyleSheet,
   TouchableOpacity,
   Button,
-  Alert,
 } from "react-native";
 import { useToast } from "react-native-toast-notifications";
 import { useAppStore } from "../store/useAppStore.ts";
-import { IConfigDevice } from "@tessellatepos/common/src/types/database.ts";
+import { type IConfigDevice } from "@tessellatepos/common";
 import { getUniqueId } from "react-native-device-info";
 
-export default function ManualConfigScreen({ navigation }: any) {
+export default function ManualConfigScreen({}: any) {
   const { backendUrl, setBackendUrl, setFrontendUrl, setDeviceId } =
     useAppStore();
   const [stateBackendURL, setStateStateBackendURL] = useState(

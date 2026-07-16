@@ -13,6 +13,11 @@ interface AppState {
   setFrontendUrl: (url: string) => void;
   backendUrl?: string;
   setBackendUrl: (url: string) => void;
+  getConfig: () => {
+    deviceId?: string;
+    frontendUrl?: string;
+    backendUrl?: string;
+  };
 }
 
 export const useAppStore = create<AppState>()(
@@ -26,6 +31,10 @@ export const useAppStore = create<AppState>()(
       setFrontendUrl: (url: string) => set({ frontendUrl: url }),
       backendUrl: undefined,
       setBackendUrl: (url: string) => set({ backendUrl: url }),
+      getConfig: () => {
+        const { deviceId, frontendUrl, backendUrl } = get();
+        return { deviceId, frontendUrl, backendUrl };
+      },
     }),
     {
       name: "tessellatepos-app-store",

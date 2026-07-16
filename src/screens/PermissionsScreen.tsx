@@ -1,4 +1,3 @@
-// @ts-ignore
 import { useNavigation } from "@react-navigation/native";
 import {
   View,
@@ -6,15 +5,12 @@ import {
   ScrollView,
   StyleSheet,
   SafeAreaView,
-  Alert,
   Platform,
   Button,
 } from "react-native";
 import DismissButton from "../components/DismissButton";
 import PermissionRow from "../components/PermissionRow";
 import {
-  authorize,
-  getAuthorizedLocation,
   getAuthorizationState,
   deauthorize,
   AuthorizationState,
@@ -29,7 +25,6 @@ import {
   requestMultiple,
   RESULTS,
 } from "react-native-permissions";
-import LoadingButton from "../components/LoadingButton";
 
 export const requestBluetooth = () => {
   requestMultiple(

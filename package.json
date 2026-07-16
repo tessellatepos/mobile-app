@@ -6,6 +6,7 @@
     "android": "react-native run-android",
     "ios": "react-native run-ios",
     "lint": "eslint .",
+    "dev": "react-native start",
     "start": "react-native start",
     "test": "jest"
   },
@@ -14,7 +15,7 @@
     "@react-native/new-app-screen": "0.84.1",
     "@react-navigation/native": "^7.1.28",
     "@react-navigation/native-stack": "^7.10.1",
-    "@tessellatepos/common": "file:../common/tessellatepos-common-0.3.2-dev.tgz",
+    "@tessellatepos/common": "workspace:*",
     "input-otp-native": "^0.5.0",
     "mobile-payments-sdk-react-native": "^2025.12.1",
     "prettier-plugin-tailwindcss": "^0.5.14",
