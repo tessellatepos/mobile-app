@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import { useState, useRef } from "react";
 import {
   View,
   Text,
@@ -6,17 +6,29 @@ import {
   StyleSheet,
   TouchableOpacity,
   Button,
+  ScrollView,
+  Switch,
 } from "react-native";
 import { useToast } from "react-native-toast-notifications";
 import { useAppStore } from "../store/useAppStore.ts";
-import { type IConfigDevice } from "@tessellatepos/common";
+import { type IConfigDevice } from "@tessellatepos/sdk";
 import { getUniqueId } from "react-native-device-info";
+import {
+  showMockReaderUI,
+  hideMockReaderUI,
+} from "mobile-payments-sdk-react-native";
 
 export default function ManualConfigScreen({}: any) {
-  const { backendUrl, setBackendUrl, setFrontendUrl, setDeviceId } =
-    useAppStore();
+  const {
+    backendUrl,
+    setBackendUrl,
+    setFrontendUrl,
+    setDeviceId,
+    mockReaderEnabled,
+    setMockReaderEnabled,
+  } = useAppStore();
   const [stateBackendURL, setStateStateBackendURL] = useState(
-    backendUrl || "https://your-server.com",
+    backendUrl || "https://backend.local",
   );
   const [otp, setOtp] = useState("");
   const toast = useToast();
@@ -53,6 +65,7 @@ export default function ManualConfigScreen({}: any) {
   const tryPairDevice = async () => {
     const config: Partial<IConfigDevice> = {
       device_hardware_id: await getUniqueId(),
+      device_type: "MOBILE_READER",
     };
 
     try {
@@ -86,13 +99,14 @@ export default function ManualConfigScreen({}: any) {
   };
 
   return (
-    <View style={styles.container}>
+    <ScrollView style={styles.container}>
+      <Text style={styles.sectionTitle}>Server Configuration</Text>
       <Text style={styles.label}>Server URL</Text>
       <TextInput
         style={styles.input}
         value={stateBackendURL}
         onChangeText={setStateStateBackendURL}
-        placeholder="sq0idp-..."
+        placeholder="https://backend.local"
       />
 
       <Button
@@ -124,7 +138,7 @@ export default function ManualConfigScreen({}: any) {
         autoFocus={false}
         autoCorrect={false}
         autoCapitalize="characters"
-        keyboardType="default" // allow letters and numbers
+        keyboardType="default"
         style={styles.hiddenInput}
         accessible={false}
       />
@@ -154,12 +168,60 @@ export default function ManualConfigScreen({}: any) {
           <Button title={`Pair Device`} onPress={() => tryPairDevice()} />
         </View>
       </View>
-    </View>
+
+      <View style={styles.divider} />
+
+      <Text style={styles.sectionTitle}>Square Payments</Text>
+
+      <View style={styles.divider} />
+
+      <Text style={styles.sectionTitle}>Mock Reader (Testing)</Text>
+      <View style={styles.toggleRow}>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.toggleLabel}>Enable Mock Reader UI</Text>
+        </View>
+        <Switch
+          value={mockReaderEnabled}
+          onValueChange={async (value) => {
+            setMockReaderEnabled(value);
+            try {
+              if (value) {
+                await showMockReaderUI();
+                toast.show("Mock reader enabled.", {
+                  type: "success",
+                  placement: "top",
+                });
+              } else {
+                await hideMockReaderUI();
+                toast.show("Mock reader disabled.", {
+                  type: "warning",
+                  placement: "top",
+                });
+              }
+            } catch (err) {
+              console.error("Mock reader toggle failed", err);
+            }
+          }}
+        />
+      </View>
+
+      <View style={{ height: 40 }} />
+    </ScrollView>
   );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1, padding: 20, backgroundColor: "#fff" },
+  sectionTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    marginTop: 16,
+    marginBottom: 8,
+    color: "#333",
+    borderBottomWidth: 1,
+    borderBottomColor: "#eee",
+    paddingBottom: 4,
+  },
   label: { fontWeight: "bold", marginTop: 15, marginBottom: 5 },
   input: {
     borderWidth: 1,
@@ -210,5 +272,27 @@ const styles = StyleSheet.create({
     marginHorizontal: 10,
     fontSize: 28,
     textAlignVertical: "center",
+  },
+  divider: {
+    height: 1,
+    backgroundColor: "#eee",
+    marginVertical: 20,
+  },
+  toggleRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    paddingVertical: 8,
+  },
+  toggleLabel: {
+    fontSize: 16,
+    fontWeight: "600",
+    color: "#333",
+    marginBottom: 4,
+  },
+  toggleDescription: {
+    fontSize: 13,
+    color: "#888",
+    lineHeight: 18,
   },
 });
