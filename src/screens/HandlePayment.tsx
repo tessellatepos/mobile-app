@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -31,7 +31,7 @@ import {
   type Payment,
 } from "mobile-payments-sdk-react-native";
 import DismissButton from "../components/DismissButton";
-import { useAppStore } from "../store/useAppStore.ts";
+import { useAppStore, type PaymentResultMessage } from "../store/useAppStore.ts";
 
 export type PaymentRouteParams = {
   orderId: string;
@@ -50,24 +50,30 @@ export default function HandlePayment() {
   const route =
     useRoute<RouteProp<{ Payment: PaymentRouteParams }, "Payment">>();
   const { orderId, amount } = route.params;
-  const { backendUrl, deviceId, mockReaderEnabled } = useAppStore();
+  const { backendUrl, deviceId, mockReaderEnabled, setPaymentResult } = useAppStore();
   const toast = useToast();
+  const isProcessing = useRef(false);
+  const navTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [status, setStatus] = useState<
     "idle" | "processing" | "success" | "error"
   >("idle");
   const [errorMessage, setErrorMessage] = useState("");
 
-  const postToWebView = useCallback((message: Record<string, unknown>) => {
-    // Post the result back to the embedded WebView so the frontend
-    // can confirm the payment via the pay-mobile-reader endpoint.
-    const json = JSON.stringify(message);
-    // @ts-ignore — ReactNativeWebView is injected by the WebView bridge
-    const bridge = globalThis.ReactNativeWebView;
-    if (bridge?.postMessage) {
-      bridge.postMessage(json);
-    }
+  useEffect(() => {
+    return () => {
+      if (navTimer.current) clearTimeout(navTimer.current);
+    };
   }, []);
+
+  const postToWebView = useCallback((message: Record<string, unknown>) => {
+    // Store the result so POSWebView (which holds the WebView ref) can
+    // forward it into the WebView via webViewRef.current.postMessage().
+    // The old approach used globalThis.ReactNativeWebView, but that object
+    // only exists inside the WebView's JS context, not in the native RN
+    // runtime where HandlePayment runs.
+    setPaymentResult(message as PaymentResultMessage);
+  }, [setPaymentResult]);
 
   /**
    * Asks the backend for a 24-hour Square token for this device. Nothing is
@@ -104,6 +110,9 @@ export default function HandlePayment() {
     }, [backendUrl, deviceId]);
 
   const handlePayment = useCallback(async () => {
+    if (isProcessing.current) return;
+    isProcessing.current = true;
+
     setStatus("processing");
     setErrorMessage("");
 
@@ -146,7 +155,7 @@ export default function HandlePayment() {
       const paymentParameters: PaymentParameters = {
         amountMoney: {
           amount: amountCents,
-          currencyCode: CurrencyCode.CAD,
+          currencyCode: CurrencyCode.USD,
         },
         processingMode: ProcessingMode.ONLINE_ONLY,
         locationId: token.locationId,
@@ -179,7 +188,7 @@ export default function HandlePayment() {
 
       // Navigate back to the WebView after a brief delay so the
       // toast is visible.
-      setTimeout(() => {
+      navTimer.current = setTimeout(() => {
         navigation.goBack();
       }, 1500);
     } catch (err: unknown) {
@@ -206,6 +215,7 @@ export default function HandlePayment() {
           console.error("Failed to deauthorize Square SDK", err),
         );
       }
+      isProcessing.current = false;
     }
   }, [
     amount,

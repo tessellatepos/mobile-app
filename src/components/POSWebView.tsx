@@ -1,6 +1,7 @@
 import WebView from "react-native-webview";
 import { useNavigation } from "@react-navigation/native";
 import { Button, Platform, View } from "react-native";
+import { useEffect, useRef } from "react";
 import { useAppStore } from "../store/useAppStore.ts";
 import type { WebViewMessageEvent } from "react-native-webview";
 
@@ -9,16 +10,29 @@ type BridgeMessage =
   | { type: string; [key: string]: unknown };
 
 export default function POSWebView() {
-  const { deviceId } = useAppStore();
+  const { deviceId, frontendUrl, paymentResult, setPaymentResult } = useAppStore();
   const navigation = useNavigation();
+  const webViewRef = useRef<WebView>(null);
 
   // The storefront URL carries this device's ID; the frontend uses it to
   // resolve the Square location to show. Android uses 10.0.2.2 to reach
   // the host machine's dev server from the emulator.
   const baseUrl =
-    Platform.OS === "android"
+    frontendUrl ||
+    (Platform.OS === "android"
       ? "http://10.0.2.2:5173"
-      : "http://localhost:5173";
+      : "http://localhost:5173");
+
+  // Forward payment results from HandlePayment into the WebView.
+  // HandlePayment sets paymentResult in the store (since it can't access
+  // the WebView directly from a different screen). This effect watches for
+  // changes and posts the message via the WebView ref, then clears it.
+  useEffect(() => {
+    if (paymentResult && webViewRef.current) {
+      webViewRef.current.postMessage(JSON.stringify(paymentResult));
+      setPaymentResult(null);
+    }
+  }, [paymentResult, setPaymentResult]);
 
   const onMessage = (event: WebViewMessageEvent) => {
     try {
@@ -53,6 +67,7 @@ export default function POSWebView() {
   return (
     <View style={{ flex: 1 }}>
       <WebView
+        ref={webViewRef}
         source={{ uri: `${baseUrl}/storefront/${deviceId}` }}
         style={{ flex: 1 }}
         onMessage={onMessage}

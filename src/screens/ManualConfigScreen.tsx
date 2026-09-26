@@ -52,7 +52,7 @@ export default function ManualConfigScreen({}: any) {
 
   const getFrontend = async () => {
     try {
-      const frontendURL = await fetch(`${backendUrl}/frontend`);
+      const frontendURL = await fetch(`${stateBackendURL}/frontend`);
       if (frontendURL) {
         const response: { url: string } = await frontendURL.json();
         setFrontendUrl(response.url);
@@ -70,7 +70,7 @@ export default function ManualConfigScreen({}: any) {
 
     try {
       const response = await fetch(
-        `${backendUrl}/api/v1/config/devices/pair-device/${otp}`,
+        `${stateBackendURL}/api/v1/config/devices/pair-device/${otp}`,
         {
           method: "PUT",
           headers: {
@@ -200,6 +200,7 @@ export default function ManualConfigScreen({}: any) {
               }
             } catch (err) {
               console.error("Mock reader toggle failed", err);
+              setMockReaderEnabled(!value); // roll back
             }
           }}
         />

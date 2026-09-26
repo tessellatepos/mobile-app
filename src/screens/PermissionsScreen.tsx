@@ -26,7 +26,9 @@ import {
   RESULTS,
 } from "react-native-permissions";
 
-export const requestBluetooth = () => {
+export const requestBluetooth = (
+  setBluetoothPermissionGranted?: (value: boolean) => void,
+) => {
   requestMultiple(
     // @ts-ignore
     Platform.select({
@@ -38,10 +40,15 @@ export const requestBluetooth = () => {
     }),
   ).then((statuses) => {
     console.log(statuses);
+    if (Object.values(statuses).some((s) => s === "granted")) {
+      setBluetoothPermissionGranted?.(true);
+    }
   });
 };
 
-const requestLocation = () => {
+const requestLocation = (
+  setLocationPermissionGranted?: (value: boolean) => void,
+) => {
   request(
     // @ts-ignore
     Platform.select({
@@ -50,10 +57,15 @@ const requestLocation = () => {
     }),
   ).then((status) => {
     console.log(status);
+    if (status === "granted") {
+      setLocationPermissionGranted?.(true);
+    }
   });
 };
 
-const requestReadPhoneState = () => {
+const requestReadPhoneState = (
+  setReadPhoneStateGranted?: (value: boolean) => void,
+) => {
   request(
     // @ts-ignore
     Platform.select({
@@ -62,6 +74,9 @@ const requestReadPhoneState = () => {
     }),
   ).then((status) => {
     console.log(status);
+    if (status === "granted") {
+      setReadPhoneStateGranted?.(true);
+    }
   });
 };
 
@@ -119,6 +134,8 @@ const observeAuthChanges = async (setIsAuthorized: {
     if (newStatus === AuthorizationState.NOT_AUTHORIZED) {
       // You can handle deauthorization here calling, for instance, your own authorization method.
       setIsAuthorized(false);
+    } else if (newStatus === AuthorizationState.AUTHORIZED) {
+      setIsAuthorized(true);
     }
   });
 };
@@ -175,20 +192,20 @@ const PermissionsView = () => {
           title={STRINGS.bluetoothTitle}
           description={STRINGS.bluetoothDescription}
           isGranted={bluetoothPermissionGranted}
-          onRequest={requestBluetooth}
+          onRequest={() => requestBluetooth(setBluetoothPermissionGranted)}
         />
         <PermissionRow
           title={STRINGS.locationTitle}
           description={STRINGS.locationDescription}
           isGranted={locationPermissionGranted}
-          onRequest={requestLocation}
+          onRequest={() => requestLocation(setLocationPermissionGranted)}
         />
         {Platform.OS === "android" && (
           <PermissionRow
             title={STRINGS.readPhoneStateTitle}
             description={STRINGS.readPhoneStateDescription}
             isGranted={readPhoneStateGranted}
-            onRequest={requestReadPhoneState}
+            onRequest={() => requestReadPhoneState(setReadPhoneStateGranted)}
           />
         )}
         <Button

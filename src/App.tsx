@@ -14,9 +14,6 @@ const Stack = createNativeStackNavigator({
     Permissions: PermissionsScreen,
     Payment: HandlePayment,
   },
-  options: {
-    headerShown: false,
-  },
   screenOptions: {
     headerShown: false,
   },
@@ -28,7 +25,6 @@ function App() {
   return (
     <SafeAreaProvider>
       <ToastProvider>
-        {/*<StatusBar barStyle={isDarkMode ? "light-content" : "dark-content"} />*/}
         <AppContent />
       </ToastProvider>
     </SafeAreaProvider>
