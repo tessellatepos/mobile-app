@@ -200,6 +200,7 @@ export default function ManualConfigScreen({}: any) {
               }
             } catch (err) {
               console.error("Mock reader toggle failed", err);
+              setMockReaderEnabled(!value); // roll back
             }
           }}
         />
