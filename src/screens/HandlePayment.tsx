@@ -31,7 +31,7 @@ import {
   type Payment,
 } from "mobile-payments-sdk-react-native";
 import DismissButton from "../components/DismissButton";
-import { useAppStore } from "../store/useAppStore.ts";
+import { useAppStore, type PaymentResultMessage } from "../store/useAppStore.ts";
 
 export type PaymentRouteParams = {
   orderId: string;
@@ -50,7 +50,7 @@ export default function HandlePayment() {
   const route =
     useRoute<RouteProp<{ Payment: PaymentRouteParams }, "Payment">>();
   const { orderId, amount } = route.params;
-  const { backendUrl, deviceId, mockReaderEnabled } = useAppStore();
+  const { backendUrl, deviceId, mockReaderEnabled, setPaymentResult } = useAppStore();
   const toast = useToast();
 
   const [status, setStatus] = useState<
@@ -59,15 +59,13 @@ export default function HandlePayment() {
   const [errorMessage, setErrorMessage] = useState("");
 
   const postToWebView = useCallback((message: Record<string, unknown>) => {
-    // Post the result back to the embedded WebView so the frontend
-    // can confirm the payment via the pay-mobile-reader endpoint.
-    const json = JSON.stringify(message);
-    // @ts-ignore — ReactNativeWebView is injected by the WebView bridge
-    const bridge = globalThis.ReactNativeWebView;
-    if (bridge?.postMessage) {
-      bridge.postMessage(json);
-    }
-  }, []);
+    // Store the result so POSWebView (which holds the WebView ref) can
+    // forward it into the WebView via webViewRef.current.postMessage().
+    // The old approach used globalThis.ReactNativeWebView, but that object
+    // only exists inside the WebView's JS context, not in the native RN
+    // runtime where HandlePayment runs.
+    setPaymentResult(message as PaymentResultMessage);
+  }, [setPaymentResult]);
 
   /**
    * Asks the backend for a 24-hour Square token for this device. Nothing is

@@ -4,6 +4,13 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 
 export type PageView = "general" | "appearance" | "devices";
 
+export interface PaymentResultMessage {
+  type: "PAYMENT_RESULT" | "PAYMENT_FAILED";
+  paymentId?: string;
+  reason?: string;
+  orderId?: string;
+}
+
 interface AppState {
   view: PageView;
   setView: (view: PageView) => void;
@@ -20,6 +27,9 @@ interface AppState {
     frontendUrl?: string;
     backendUrl?: string;
   };
+  /** Set by HandlePayment after a payment completes; POSWebView forwards it into the WebView and clears it. */
+  paymentResult: PaymentResultMessage | null;
+  setPaymentResult: (result: PaymentResultMessage | null) => void;
 }
 
 export const useAppStore = create<AppState>()(
@@ -39,6 +49,8 @@ export const useAppStore = create<AppState>()(
         const { deviceId, frontendUrl, backendUrl } = get();
         return { deviceId, frontendUrl, backendUrl };
       },
+      paymentResult: null,
+      setPaymentResult: (result: PaymentResultMessage | null) => set({ paymentResult: result }),
     }),
     {
       name: "tessellatepos-app-store",
