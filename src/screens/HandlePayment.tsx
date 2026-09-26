@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import {
   View,
   Text,
@@ -52,11 +52,19 @@ export default function HandlePayment() {
   const { orderId, amount } = route.params;
   const { backendUrl, deviceId, mockReaderEnabled, setPaymentResult } = useAppStore();
   const toast = useToast();
+  const isProcessing = useRef(false);
+  const navTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const [status, setStatus] = useState<
     "idle" | "processing" | "success" | "error"
   >("idle");
   const [errorMessage, setErrorMessage] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (navTimer.current) clearTimeout(navTimer.current);
+    };
+  }, []);
 
   const postToWebView = useCallback((message: Record<string, unknown>) => {
     // Store the result so POSWebView (which holds the WebView ref) can
@@ -102,6 +110,9 @@ export default function HandlePayment() {
     }, [backendUrl, deviceId]);
 
   const handlePayment = useCallback(async () => {
+    if (isProcessing.current) return;
+    isProcessing.current = true;
+
     setStatus("processing");
     setErrorMessage("");
 
@@ -177,7 +188,7 @@ export default function HandlePayment() {
 
       // Navigate back to the WebView after a brief delay so the
       // toast is visible.
-      setTimeout(() => {
+      navTimer.current = setTimeout(() => {
         navigation.goBack();
       }, 1500);
     } catch (err: unknown) {
@@ -204,6 +215,7 @@ export default function HandlePayment() {
           console.error("Failed to deauthorize Square SDK", err),
         );
       }
+      isProcessing.current = false;
     }
   }, [
     amount,
