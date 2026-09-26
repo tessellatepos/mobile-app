@@ -155,7 +155,7 @@ export default function HandlePayment() {
       const paymentParameters: PaymentParameters = {
         amountMoney: {
           amount: amountCents,
-          currencyCode: CurrencyCode.CAD,
+          currencyCode: CurrencyCode.USD,
         },
         processingMode: ProcessingMode.ONLINE_ONLY,
         locationId: token.locationId,
