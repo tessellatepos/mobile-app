@@ -18,7 +18,8 @@ export default function POSWebView() {
   // resolve the Square location to show. Android uses 10.0.2.2 to reach
   // the host machine's dev server from the emulator.
   const baseUrl =
-    Platform.OS === "android"
+    frontendUrl ||
+    (Platform.OS === "android"
       ? "http://10.0.2.2:5173"
       : "http://localhost:5173");
 
