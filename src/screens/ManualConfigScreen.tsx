@@ -64,8 +64,8 @@ export default function ManualConfigScreen({}: any) {
 
   const tryPairDevice = async () => {
     const config: Partial<IConfigDevice> = {
-      device_hardware_id: await getUniqueId(),
-      device_type: "MOBILE_READER",
+      deviceHardwareId: await getUniqueId(),
+      deviceType: "MOBILE_READER",
     };
 
     try {
