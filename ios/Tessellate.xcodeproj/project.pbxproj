@@ -296,8 +296,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "ca.travisfriesen.--Tessellate-rfc1034identifier-";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = ca.travisfriesen.tessellate;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tessellatepos;
 				PRODUCT_NAME = Tessellate;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
@@ -330,8 +329,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = "ca.travisfriesen.--Tessellate-rfc1034identifier-";
-				"PRODUCT_BUNDLE_IDENTIFIER[sdk=iphoneos*]" = ca.travisfriesen.tessellate;
+				PRODUCT_BUNDLE_IDENTIFIER = com.tessellatepos;
 				PRODUCT_NAME = Tessellate;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				SUPPORTS_MACCATALYST = NO;
