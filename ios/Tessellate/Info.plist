@@ -37,6 +37,8 @@
 	<string>[REASON]</string>
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>[REASON]</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Connects to your POS server and the development server on your local network.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Used for Square</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
