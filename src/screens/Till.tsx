@@ -146,6 +146,9 @@ export default function Till() {
           left: 0,
           width: HOTSPOT_SIZE,
           height: HOTSPOT_SIZE,
+          zIndex: 10,
+          elevation: 10,
+          backgroundColor: "transparent",
         }}
       />
 
