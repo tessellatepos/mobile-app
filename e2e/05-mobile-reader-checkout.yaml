@@ -1,0 +1,47 @@
+appId: com.tessellate
+---
+# Requires an already-paired device with a location assigned (run after 03-onboarding-pair-and-till.yaml).
+# Verifies WebView storefront -> cart -> Checkout -> Mobile Reader bridge (START_PAYMENT -> PaymentSheet -> PAYMENT_FAILED)
+# -> recovery on WebView (regression for Android empty-origin bridge drop) -> Card checkout -> Receipt -> New Order.
+- assertVisible: "Settings (press and hold)"
+- extendedWaitUntil:
+    visible: "Add Quaker Chewy Bar to cart"
+    timeout: 15000
+- tapOn: "Add Quaker Chewy Bar to cart"
+- extendedWaitUntil:
+    visible: "Subtotal: \\$0\\.75"
+    timeout: 5000
+- tapOn: "Checkout"
+- extendedWaitUntil:
+    visible: "Card — Mobile Reader"
+    timeout: 10000
+- tapOn: "Card — Mobile Reader"
+# Native PaymentSheet opens with the order amount from START_PAYMENT
+- extendedWaitUntil:
+    visible: "Card payment"
+    timeout: 10000
+- assertVisible: "$0.75"
+# Under PROVIDER=local (no Square OAuth), backend refuses mobile-token and PaymentSheet posts PAYMENT_FAILED
+- extendedWaitUntil:
+    visible: "Failed to issue a Square access token"
+    timeout: 10000
+- tapOn: "Done"
+# Regression check: WebView must receive Android empty-origin PAYMENT_FAILED (not stay stuck on Waiting...)
+- extendedWaitUntil:
+    visible: "Try again"
+    timeout: 10000
+- assertVisible: "Failed to issue a Square access token"
+- assertNotVisible: "Waiting for Mobile Reader.*"
+# Retry returns to payment methods and completes a Card checkout -> Receipt -> New Order
+- tapOn: "Try again"
+- extendedWaitUntil:
+    visible: "Card — Terminal"
+    timeout: 5000
+- tapOn: "Card — Terminal"
+- extendedWaitUntil:
+    visible: "Order Confirmed"
+    timeout: 10000
+- tapOn: "New Order"
+- extendedWaitUntil:
+    visible: "Subtotal: \\$0\\.00"
+    timeout: 10000

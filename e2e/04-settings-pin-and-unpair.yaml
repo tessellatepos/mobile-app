@@ -1,0 +1,44 @@
+appId: com.tessellate
+env:
+  ADMIN_PIN: "1234"
+---
+- assertVisible: "Settings (press and hold)"
+# Press and hold the bottom-left settings hotspot (HOLD_MS = 1500ms)
+- swipe:
+    start: "2%,92%"
+    end: "2%,92%"
+    duration: 2000
+- extendedWaitUntil:
+    visible: "Enter admin PIN"
+    timeout: 5000
+# Wrong PIN should be rejected
+- inputText: "9999"
+- extendedWaitUntil:
+    visible: "Wrong PIN."
+    timeout: 5000
+# Valid PIN unlocks Settings
+- inputText: ${ADMIN_PIN}
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 5000
+- assertVisible: "Paired"
+- tapOn: "Test connection"
+- extendedWaitUntil:
+    visible: "Connected. Server saved."
+    timeout: 5000
+- scrollUntilVisible:
+    element: "Mock reader"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Version"
+    direction: DOWN
+- scrollUntilVisible:
+    element: "Unpair"
+    direction: UP
+# Unpair resets device pairing while preserving the server URL
+- tapOn: "Unpair"
+- assertVisible: "Unpair this device?"
+- tapOn: "UNPAIR"
+- extendedWaitUntil:
+    visible: "Pair this device"
+    timeout: 5000
