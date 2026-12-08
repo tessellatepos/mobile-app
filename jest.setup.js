@@ -13,17 +13,35 @@ jest.mock("react-native-permissions", () => ({
   checkMultiple: jest.fn(() => Promise.resolve({})),
   request: jest.fn(),
   requestMultiple: jest.fn(),
-  PERMISSIONS: { IOS: {}, ANDROID: {} },
-  RESULTS: { GRANTED: "granted", DENIED: "denied" },
+  PERMISSIONS: {
+    IOS: {
+      BLUETOOTH: "ios.permission.BLUETOOTH",
+      LOCATION_WHEN_IN_USE: "ios.permission.LOCATION_WHEN_IN_USE",
+      LOCATION_ALWAYS: "ios.permission.LOCATION_ALWAYS",
+    },
+    ANDROID: {
+      BLUETOOTH_CONNECT: "android.permission.BLUETOOTH_CONNECT",
+      BLUETOOTH_SCAN: "android.permission.BLUETOOTH_SCAN",
+      ACCESS_FINE_LOCATION: "android.permission.ACCESS_FINE_LOCATION",
+      READ_PHONE_STATE: "android.permission.READ_PHONE_STATE",
+    },
+  },
+  RESULTS: { GRANTED: "granted", DENIED: "denied", BLOCKED: "blocked" },
 }));
 jest.mock("mobile-payments-sdk-react-native", () => ({
   AuthorizationState: { AUTHORIZED: 1, NOT_AUTHORIZED: 0 },
+  CurrencyCode: { USD: "USD", CAD: "CAD" },
+  ProcessingMode: { ONLINE_ONLY: 0, AUTO_DETECT: 1 },
+  PromptMode: { DEFAULT: 0 },
+  AdditionalPaymentMethodType: { KEYED: 0 },
   getAuthorizationState: jest.fn(),
   authorize: jest.fn(),
+  deauthorize: jest.fn(),
   observeAuthChanges: jest.fn(),
   hideMockReaderUI: jest.fn(),
   showMockReaderUI: jest.fn(),
   startPayment: jest.fn(),
+  cancelPayment: jest.fn(),
 }));
 jest.mock("@react-native-async-storage/async-storage", () => {
   const store = new Map();

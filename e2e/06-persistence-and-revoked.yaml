@@ -1,0 +1,33 @@
+appId: com.tessellate
+---
+# Verifies MOB-14 (cold restart preserves paired state and skips Onboarding)
+# and MOB-13 (a revoked device token unlocks Settings on PIN check so staff can re-pair).
+# Prerequisite: app is paired and on Till, and the device token has been revoked on the backend.
+- stopApp
+- launchApp:
+    clearState: false
+- extendedWaitUntil:
+    visible: "Settings (press and hold)"
+    timeout: 10000
+- assertNotVisible: "Connect to your POS"
+- assertNotVisible: "Pair this device"
+# Press and hold the bottom-left settings hotspot (HOLD_MS = 1500ms)
+- swipe:
+    start: "2%,92%"
+    end: "2%,92%"
+    duration: 2000
+- extendedWaitUntil:
+    visible: "Enter admin PIN"
+    timeout: 5000
+# Even with a wrong PIN, a revoked device (401) unlocks Settings so staff aren't locked out
+- inputText: "0000"
+- extendedWaitUntil:
+    visible: "Settings"
+    timeout: 5000
+- assertVisible: "Paired"
+- tapOn: "Unpair"
+- assertVisible: "Unpair this device?"
+- tapOn: "UNPAIR"
+- extendedWaitUntil:
+    visible: "Pair this device"
+    timeout: 5000

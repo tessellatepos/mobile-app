@@ -1,0 +1,28 @@
+appId: com.tessellate
+env:
+  BACKEND_URL: http://10.0.2.2:3000
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Connect to your POS"
+- tapOn: "https://backend.local"
+- eraseText: 30
+- inputText: ${BACKEND_URL}
+- hideKeyboard
+- tapOn: "Connect"
+- extendedWaitUntil:
+    visible: "Pair this device"
+    timeout: 10000
+- tapOn:
+    point: "50%,25%"
+- inputText: ${PAIRING_CODE}
+- hideKeyboard
+- tapOn: "Pair device"
+- extendedWaitUntil:
+    visible: "Set up the card reader"
+    timeout: 10000
+- assertVisible: "Step 3 of 3"
+- tapOn: "Finish"
+- extendedWaitUntil:
+    visible: "Settings (press and hold)"
+    timeout: 10000

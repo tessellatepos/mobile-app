@@ -1,0 +1,23 @@
+appId: com.tessellate
+env:
+  BACKEND_URL: http://10.0.2.2:3000
+---
+- launchApp:
+    clearState: true
+- assertVisible: "Connect to your POS"
+- assertVisible: "Step 1 of 3"
+# Default https://backend.local is unreachable on the emulator
+- tapOn: "Connect"
+- extendedWaitUntil:
+    visible: "Couldn't reach that server."
+    timeout: 10000
+# Replace with the local dev backend reachable from the Android emulator
+- tapOn: "https://backend.local"
+- eraseText: 30
+- inputText: ${BACKEND_URL}
+- hideKeyboard
+- tapOn: "Connect"
+- extendedWaitUntil:
+    visible: "Pair this device"
+    timeout: 10000
+- assertVisible: "Step 2 of 3"
