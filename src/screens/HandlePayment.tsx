@@ -50,7 +50,7 @@ export default function HandlePayment() {
   const route =
     useRoute<RouteProp<{ Payment: PaymentRouteParams }, "Payment">>();
   const { orderId, amount } = route.params;
-  const { backendUrl, deviceId, mockReaderEnabled, setPaymentResult } = useAppStore();
+  const { backendUrl, deviceId, deviceToken, mockReaderEnabled, setPaymentResult } = useAppStore();
   const toast = useToast();
   const isProcessing = useRef(false);
   const navTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -72,7 +72,7 @@ export default function HandlePayment() {
     // The old approach used globalThis.ReactNativeWebView, but that object
     // only exists inside the WebView's JS context, not in the native RN
     // runtime where HandlePayment runs.
-    setPaymentResult(message as PaymentResultMessage);
+    setPaymentResult(message as unknown as PaymentResultMessage);
   }, [setPaymentResult]);
 
   /**
@@ -81,7 +81,7 @@ export default function HandlePayment() {
    */
   const fetchMobileToken =
     useCallback(async (): Promise<MobileTokenResponse> => {
-      if (!backendUrl || !deviceId) {
+      if (!backendUrl || !deviceId || !deviceToken) {
         throw new Error(
           "This device isn't paired yet. Pair it with your POS in Settings.",
         );
@@ -91,7 +91,10 @@ export default function HandlePayment() {
         `${backendUrl}/api/v1/square/oauth/mobile-token`,
         {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${deviceToken}`,
+          },
           body: JSON.stringify({ deviceId }),
         },
       );
@@ -107,7 +110,7 @@ export default function HandlePayment() {
       }
 
       return (await response.json()) as MobileTokenResponse;
-    }, [backendUrl, deviceId]);
+    }, [backendUrl, deviceId, deviceToken]);
 
   const handlePayment = useCallback(async () => {
     if (isProcessing.current) return;
