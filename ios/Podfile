@@ -12,7 +12,6 @@ node_require('react-native/scripts/react_native_pods.rb')
 node_require('react-native-permissions/scripts/setup.rb')
 
 platform :ios, "18.0"
-prepare_react_native_project!
 
 setup_permissions([
 'Bluetooth',
@@ -27,9 +26,7 @@ if linkage != nil
 end
 
 target 'Tessellate' do
-  config = use_native_modules!
 
-  use_react_native!(
     :path => config[:reactNativePath],
     # An absolute path to your application root.
     :app_path => "#{Pod::Config.instance.installation_root}/.."
