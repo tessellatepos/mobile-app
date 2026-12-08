@@ -16,9 +16,9 @@
                   <BuildableReference
                      BuildableIdentifier = "primary"
                      BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-                     BuildableName = "squarereaderhelper.app"
-                     BlueprintName = "squarereaderhelper"
-                     ReferencedContainer = "container:squarereaderhelper.xcodeproj">
+                     BuildableName = "Tessellate.app"
+                     BlueprintName = "Tessellate"
+                     ReferencedContainer = "container:Tessellate.xcodeproj">
                   </BuildableReference>
                </EnvironmentBuildable>
             </ActionContent>
@@ -34,9 +34,9 @@
             <BuildableReference
                BuildableIdentifier = "primary"
                BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-               BuildableName = "squarereaderhelper.app"
-               BlueprintName = "squarereaderhelper"
-               ReferencedContainer = "container:squarereaderhelper.xcodeproj">
+               BuildableName = "Tessellate.app"
+               BlueprintName = "Tessellate"
+               ReferencedContainer = "container:Tessellate.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
       </BuildActionEntries>
@@ -47,16 +47,6 @@
       selectedLauncherIdentifier = "Xcode.DebuggerFoundation.Launcher.LLDB"
       shouldUseLaunchSchemeArgsEnv = "YES">
       <Testables>
-         <TestableReference
-            skipped = "NO">
-            <BuildableReference
-               BuildableIdentifier = "primary"
-               BlueprintIdentifier = "00E356ED1AD99517003FC87E"
-               BuildableName = "squarereaderhelperTests.xctest"
-               BlueprintName = "squarereaderhelperTests"
-               ReferencedContainer = "container:squarereaderhelper.xcodeproj">
-            </BuildableReference>
-         </TestableReference>
       </Testables>
    </TestAction>
    <LaunchAction
@@ -74,9 +64,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "squarereaderhelper.app"
-            BlueprintName = "squarereaderhelper"
-            ReferencedContainer = "container:squarereaderhelper.xcodeproj">
+            BuildableName = "Tessellate.app"
+            BlueprintName = "Tessellate"
+            ReferencedContainer = "container:Tessellate.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </LaunchAction>
@@ -91,9 +81,9 @@
          <BuildableReference
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "13B07F861A680F5B00A75B9A"
-            BuildableName = "squarereaderhelper.app"
-            BlueprintName = "squarereaderhelper"
-            ReferencedContainer = "container:squarereaderhelper.xcodeproj">
+            BuildableName = "Tessellate.app"
+            BlueprintName = "Tessellate"
+            ReferencedContainer = "container:Tessellate.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
    </ProfileAction>

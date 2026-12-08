@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 90
     env:
       PROJECT: ios/Tessellate.xcodeproj
-      SCHEME: squarereaderhelper
+      SCHEME: tessellatepos
       TEAM_ID: PMHWWVJ22J
       OUT: build/ios
       EXPORT_METHOD: ${{ inputs.export_method || vars.IOS_EXPORT_METHOD || 'debugging' }}
