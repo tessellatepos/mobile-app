@@ -1,3 +1,36 @@
+# Tessellate mobile app
+
+## Install
+
+```sh
+pnpm install   # also applies patches/ (Package.swift files for the iOS SPM build)
+```
+
+## CI and builds
+
+| Workflow | Runs on | When | Output |
+|---|---|---|---|
+| `ci.yml` | GitHub-hosted Ubuntu | PRs, `main` | lint, typecheck (against the SDK nightly when one exists), jest |
+| `android.yml` | GitHub-hosted Ubuntu | PRs, `main`, manual | `app-release.apk`, signed with the debug key, in the run's Artifacts |
+| `ios.yml` | self-hosted Mac, label `ios` | `main`, manual | simulator `.app` zip and a signed `.ipa` in the run's Artifacts |
+
+The iOS job signs with the Mac's own Xcode account and keychain. To add a Mac as
+the runner, run this on it, signed in to Xcode and `gh`:
+
+```sh
+scripts/setup-macos-runner.sh          # install and start
+scripts/setup-macos-runner.sh remove   # stop and unregister
+```
+
+The Mac only picks up jobs while you're logged in and it's awake. Jobs queue
+until then. The manual iOS run asks for the IPA export method; the
+`IOS_EXPORT_METHOD` repo variable sets it for `main` (`debugging`,
+`release-testing` or `none`). To build Android on your own machine instead of
+GitHub-hosted runners, set the `ANDROID_RUNS_ON` repo variable to a JSON label
+list such as `["self-hosted","macOS"]`.
+
+---
+
 This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
 
 # Getting Started
