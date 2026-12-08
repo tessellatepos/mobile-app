@@ -80,7 +80,8 @@ class ReactNativeDelegate: RCTDefaultReactNativeFactoryDelegate {
 
   override func bundleURL() -> URL? {
   #if DEBUG
-    RCTBundleURLProvider.sharedSettings().jsBundleURL(forBundleRoot: "index")
+    // TEMP: hardcoded Metro host, skips the packager reachability check (which falls back to the embedded bundle)
+    URL(string: "http://10.65.85.59:8081/index.bundle?platform=ios&dev=true&minify=false")
   #else
     Bundle.main.url(forResource: "main", withExtension: "jsbundle")
   #endif

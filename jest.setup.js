@@ -5,10 +5,14 @@ jest.mock("react-native-webview", () => {
 });
 jest.mock("react-native-device-info", () => ({
   getUniqueId: jest.fn(() => Promise.resolve("test-device")),
+  getVersion: jest.fn(() => "0.0.0"),
+  getBuildNumber: jest.fn(() => "0"),
 }));
 jest.mock("react-native-permissions", () => ({
   check: jest.fn(),
+  checkMultiple: jest.fn(() => Promise.resolve({})),
   request: jest.fn(),
+  requestMultiple: jest.fn(),
   PERMISSIONS: { IOS: {}, ANDROID: {} },
   RESULTS: { GRANTED: "granted", DENIED: "denied" },
 }));

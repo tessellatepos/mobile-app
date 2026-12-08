@@ -1,42 +1,27 @@
+import { View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import POSWebView from "./components/POSWebView.tsx";
-import { createStaticNavigation } from "@react-navigation/native";
-import { createNativeStackNavigator } from "@react-navigation/native-stack";
-import PermissionsScreen from "./screens/PermissionsScreen.tsx";
-import ManualConfigScreen from "./screens/ManualConfigScreen.tsx";
-import HandlePayment from "./screens/HandlePayment.tsx";
-import { ToastProvider } from "react-native-toast-notifications";
+import { useAppStore, useStoreHydrated } from "./store/useAppStore.ts";
+import { useTheme } from "./theme.ts";
+import Onboarding from "./screens/Onboarding.tsx";
+import Till from "./screens/Till.tsx";
 
-const Stack = createNativeStackNavigator({
-  screens: {
-    POSWebView: POSWebView,
-    ManualConfig: ManualConfigScreen,
-    Permissions: PermissionsScreen,
-    Payment: HandlePayment,
-  },
-  screenOptions: {
-    headerShown: false,
-  },
-});
+function Root() {
+  const t = useTheme();
+  const hydrated = useStoreHydrated();
+  const ready = useAppStore(
+    (s) => !!s.deviceId && !!s.deviceToken && s.onboarded,
+  );
 
-const Nav = createStaticNavigation(Stack);
+  if (!hydrated) {
+    return <View style={{ flex: 1, backgroundColor: t.background }} />;
+  }
+  return ready ? <Till /> : <Onboarding />;
+}
 
-function App() {
+export default function App() {
   return (
     <SafeAreaProvider>
-      <ToastProvider>
-        <AppContent />
-      </ToastProvider>
+      <Root />
     </SafeAreaProvider>
   );
 }
-
-function AppContent() {
-  return (
-    <>
-      <Nav />
-    </>
-  );
-}
-
-export default App;

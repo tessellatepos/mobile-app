@@ -1,0 +1,134 @@
+import {
+  AdditionalPaymentMethodType,
+  authorize,
+  AuthorizationState,
+  cancelPayment,
+  CurrencyCode,
+  deauthorize,
+  getAuthorizationState,
+  hideMockReaderUI,
+  ProcessingMode,
+  PromptMode,
+  showMockReaderUI,
+  startPayment,
+} from "mobile-payments-sdk-react-native";
+
+type MobileTokenResponse = {
+  accessToken: string;
+  locationId: string;
+  expiresAt: string | null;
+  environment: "sandbox" | "production";
+};
+
+export type PaymentRequest = {
+  orderId: string;
+  amountCents: number;
+  backendUrl?: string;
+  deviceId?: string;
+  deviceToken?: string;
+  mockReader: boolean;
+};
+
+/**
+ * Asks the backend for a short-lived Square token for this device. Nothing is
+ * persisted; the token lives in memory for the length of one payment.
+ */
+async function fetchMobileToken(
+  req: PaymentRequest,
+): Promise<MobileTokenResponse> {
+  const { backendUrl, deviceId, deviceToken } = req;
+  if (!backendUrl || !deviceId || !deviceToken) {
+    throw new Error(
+      "This device isn't paired yet. Pair it with your POS in Settings.",
+    );
+  }
+  const response = await fetch(
+    `${backendUrl}/api/v1/square/oauth/mobile-token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${deviceToken}`,
+      },
+      body: JSON.stringify({ deviceId }),
+    },
+  );
+  if (!response.ok) {
+    const body: { message?: string } = await response.json().catch(() => ({}));
+    throw new Error(
+      body.message ??
+        `Could not get a Square token from the POS (status ${response.status}).`,
+    );
+  }
+  return (await response.json()) as MobileTokenResponse;
+}
+
+/** Runs one card payment on the reader and resolves with the Square payment id. */
+export async function runCardPayment(req: PaymentRequest): Promise<string> {
+  if (!Number.isInteger(req.amountCents) || req.amountCents <= 0) {
+    throw new Error(`Invalid amount: ${req.amountCents}`);
+  }
+
+  let authorized = false;
+  let mockReaderShown = false;
+  try {
+    const token = await fetchMobileToken(req);
+
+    // A previous run may have left the SDK authorized; it rejects authorize()
+    // while a session is live.
+    if ((await getAuthorizationState()) === AuthorizationState.AUTHORIZED) {
+      await deauthorize();
+    }
+    await authorize(token.accessToken, token.locationId);
+    authorized = true;
+
+    // The mock reader is sandbox-only; opening it in production makes the
+    // SDK throw.
+    if (req.mockReader && token.environment === "sandbox") {
+      await showMockReaderUI().catch((err) =>
+        console.error("Failed to show mock reader UI", err),
+      );
+      mockReaderShown = true;
+    }
+
+    const payment = await startPayment(
+      {
+        amountMoney: {
+          amount: req.amountCents,
+          currencyCode: CurrencyCode.USD,
+        },
+        processingMode: ProcessingMode.ONLINE_ONLY,
+        locationId: token.locationId,
+        idempotencyKey: `${req.orderId}-${Date.now()}`,
+        note: `Tessellate POS — Order ${req.orderId}`,
+        referenceId: req.orderId,
+      },
+      {
+        mode: PromptMode.DEFAULT,
+        additionalMethods: [AdditionalPaymentMethodType.KEYED],
+      },
+    );
+    return payment.id.toString();
+  } finally {
+    // Drop the credential as soon as the payment resolves, so a lost device
+    // carries nothing that can charge a card.
+    if (authorized) {
+      if (mockReaderShown) {
+        await hideMockReaderUI().catch((err) =>
+          console.error("Failed to hide mock reader UI", err),
+        );
+      }
+      await deauthorize().catch((err) =>
+        console.error("Failed to deauthorize Square SDK", err),
+      );
+    }
+  }
+}
+
+export async function cancelReaderPayment(): Promise<void> {
+  try {
+    await cancelPayment();
+  } catch (err) {
+    console.error("Failed to cancel payment", err);
+  }
+}

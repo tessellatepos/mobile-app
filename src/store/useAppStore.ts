@@ -1,66 +1,58 @@
+import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 
-export type PageView = "general" | "appearance" | "devices";
-
-export interface PaymentResultMessage {
-  type: "PAYMENT_RESULT" | "PAYMENT_FAILED";
-  paymentId?: string;
-  reason?: string;
-  orderId?: string;
-}
-
 interface AppState {
-  view: PageView;
-  setView: (view: PageView) => void;
   deviceId?: string;
-  setDeviceId: (deviceId: string) => void;
   /** Credential issued by the POS when pairing completes. */
   deviceToken?: string;
-  setDeviceToken: (token: string) => void;
   frontendUrl?: string;
-  setFrontendUrl: (url: string) => void;
   backendUrl?: string;
-  setBackendUrl: (url: string) => void;
+  /** Set once the first-run walkthrough (server, pair, permissions) is done. */
+  onboarded: boolean;
   mockReaderEnabled: boolean;
+  setPaired: (deviceId: string, deviceToken: string) => void;
+  setServer: (backendUrl: string, frontendUrl?: string) => void;
+  setOnboarded: (onboarded: boolean) => void;
   setMockReaderEnabled: (enabled: boolean) => void;
-  /** Set by HandlePayment after a payment completes; POSWebView forwards it into the WebView and clears it. */
-  paymentResult: PaymentResultMessage | null;
-  setPaymentResult: (result: PaymentResultMessage | null) => void;
+  /** Forget the pairing; the app returns to onboarding. Server URL is kept. */
+  unpair: () => void;
 }
 
 export const useAppStore = create<AppState>()(
   persist(
     (set) => ({
-      view: "general",
-      setView: (view: PageView) => set({ view }),
       deviceId: undefined,
-      setDeviceId: (deviceId: string) => set({ deviceId }),
       deviceToken: undefined,
-      setDeviceToken: (token: string) => set({ deviceToken: token }),
       frontendUrl: undefined,
-      setFrontendUrl: (url: string) => set({ frontendUrl: url }),
       backendUrl: undefined,
-      setBackendUrl: (url: string) => set({ backendUrl: url }),
+      onboarded: false,
       mockReaderEnabled: false,
-      setMockReaderEnabled: (enabled: boolean) =>
-        set({ mockReaderEnabled: enabled }),
-      paymentResult: null,
-      setPaymentResult: (result: PaymentResultMessage | null) =>
-        set({ paymentResult: result }),
+      setPaired: (deviceId, deviceToken) => set({ deviceId, deviceToken }),
+      setServer: (backendUrl, frontendUrl) =>
+        set((s) => ({
+          backendUrl,
+          frontendUrl: frontendUrl ?? s.frontendUrl,
+        })),
+      setOnboarded: (onboarded) => set({ onboarded }),
+      setMockReaderEnabled: (mockReaderEnabled) => set({ mockReaderEnabled }),
+      unpair: () =>
+        set({ deviceId: undefined, deviceToken: undefined, onboarded: false }),
     }),
     {
       name: "tessellatepos-app-store",
-      partialize: (state) => ({
-        view: state.view,
-        deviceId: state.deviceId,
-        deviceToken: state.deviceToken,
-        frontendUrl: state.frontendUrl,
-        backendUrl: state.backendUrl,
-        mockReaderEnabled: state.mockReaderEnabled,
-      }),
       storage: createJSONStorage(() => AsyncStorage),
     },
   ),
 );
+
+/** False until persisted state is loaded, so the first frame isn't onboarding. */
+export function useStoreHydrated(): boolean {
+  const [hydrated, setHydrated] = useState(useAppStore.persist.hasHydrated());
+  useEffect(() => {
+    if (useAppStore.persist.hasHydrated()) setHydrated(true);
+    return useAppStore.persist.onFinishHydration(() => setHydrated(true));
+  }, []);
+  return hydrated;
+}
