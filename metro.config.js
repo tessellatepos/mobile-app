@@ -1,5 +1,23 @@
+const fs = require("fs");
 const path = require("path");
 const { getDefaultConfig } = require("@react-native/metro-config");
+
+/** Walk up from startDir to find the pnpm workspace root's node_modules, if any. */
+function findWorkspaceNodeModules(startDir) {
+  let dir = path.dirname(startDir);
+  while (true) {
+    const candidate = path.join(dir, "node_modules");
+    if (
+      fs.existsSync(path.join(dir, "pnpm-workspace.yaml")) &&
+      fs.existsSync(candidate)
+    ) {
+      return candidate;
+    }
+    const parent = path.dirname(dir);
+    if (parent === dir) return null;
+    dir = parent;
+  }
+}
 
 /**
  * Metro configuration
@@ -19,19 +37,21 @@ module.exports = (async () => {
   ];
 
   // This package lives in a pnpm workspace: workspace deps (and pnpm's
-  // virtual store) are symlinked out of the repo root's node_modules, which
-  // Metro doesn't watch by default. Point both the watcher and the resolver
-  // fallback at the root so symlinked packages (e.g. @babel/runtime)
-  // resolve while bundling.
-  const rootNodeModules = path.resolve(__dirname, "..", "node_modules");
-  defaultConfig.watchFolders = [
-    ...(defaultConfig.watchFolders ?? []),
-    rootNodeModules,
-  ];
-  defaultConfig.resolver.nodeModulesPaths = [
-    path.resolve(__dirname, "node_modules"),
-    rootNodeModules,
-  ];
+  // virtual store) are symlinked out of the workspace root's node_modules,
+  // which Metro doesn't watch by default. Walk up to locate the workspace root
+  // (supporting both monorepo and git worktree layouts) so symlinked packages
+  // (e.g. @babel/runtime) resolve while bundling.
+  const rootNodeModules = findWorkspaceNodeModules(__dirname);
+  if (rootNodeModules) {
+    defaultConfig.watchFolders = [
+      ...(defaultConfig.watchFolders ?? []),
+      rootNodeModules,
+    ];
+    defaultConfig.resolver.nodeModulesPaths = [
+      path.resolve(__dirname, "node_modules"),
+      rootNodeModules,
+    ];
+  }
 
   return defaultConfig;
 })();
