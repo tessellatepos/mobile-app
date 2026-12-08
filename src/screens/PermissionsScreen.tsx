@@ -12,6 +12,7 @@ import DismissButton from "../components/DismissButton";
 import PermissionRow from "../components/PermissionRow";
 import {
   getAuthorizationState,
+  deauthorize,
   AuthorizationState,
   observeAuthorizationChanges,
   stopObservingAuthorizationChanges,
@@ -146,8 +147,14 @@ const PermissionsView = () => {
   const [bluetoothPermissionGranted, setBluetoothPermissionGranted] =
     useState(false);
   const [readPhoneStateGranted, setReadPhoneStateGranted] = useState(isIos);
-  const [, setIsAuthorized] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [isAuthorized, setIsAuthorized] = useState(false);
   const navigation = useNavigation();
+
+  const handleDeauthorize = async () => {
+    await deauthorize();
+    console.log("Deauthorization successful. The app is no longer authorized.");
+  };
 
   useEffect(() => {
     // First we fetch the current Authorization state to set the button to the correct state

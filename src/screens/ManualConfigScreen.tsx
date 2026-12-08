@@ -1,4 +1,4 @@
-import { useState, useRef, type ComponentRef } from "react";
+import { useState, useRef } from "react";
 import {
   View,
   Text,
@@ -24,7 +24,6 @@ export default function ManualConfigScreen({}: any) {
     setBackendUrl,
     setFrontendUrl,
     setDeviceId,
-    setDeviceToken,
     mockReaderEnabled,
     setMockReaderEnabled,
   } = useAppStore();
@@ -33,7 +32,7 @@ export default function ManualConfigScreen({}: any) {
   );
   const [otp, setOtp] = useState("");
   const toast = useToast();
-  const hiddenInputRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const hiddenInputRef = useRef<TextInput | null>(null);
   const MAX_LENGTH = 8;
 
   const handleChange = (text: string) => {
@@ -65,8 +64,8 @@ export default function ManualConfigScreen({}: any) {
 
   const tryPairDevice = async () => {
     const config: Partial<IConfigDevice> = {
-      deviceHardwareId: await getUniqueId(),
-      deviceType: "MOBILE_READER",
+      device_hardware_id: await getUniqueId(),
+      device_type: "MOBILE_READER",
     };
 
     try {
@@ -82,21 +81,17 @@ export default function ManualConfigScreen({}: any) {
       );
 
       if (response.ok) {
-        const data: IConfigDevice & { token: string } = await response.json();
+        const data: IConfigDevice = await response.json();
         setDeviceId(data.id);
-        setDeviceToken(data.token);
         toast.show("Device paired successfully!", {
           type: "success",
           placement: "top",
         });
       } else {
-        const body: { message?: string } = await response
-          .json()
-          .catch(() => ({}));
-        toast.show(
-          `Pairing failed (${response.status}): ${body.message ?? "check the code and try again."}`,
-          { type: "warning", placement: "top" },
-        );
+        toast.show("Pairing failed! Please check the code and try again.", {
+          type: "warning",
+          placement: "top",
+        });
       }
     } catch (error) {
       console.error("Device pairing failed:", error);
@@ -111,9 +106,6 @@ export default function ManualConfigScreen({}: any) {
         style={styles.input}
         value={stateBackendURL}
         onChangeText={setStateStateBackendURL}
-        autoCapitalize="none"
-        autoCorrect={false}
-        keyboardType="url"
         placeholder="https://backend.local"
       />
 
