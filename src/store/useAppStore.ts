@@ -16,9 +16,6 @@ interface AppState {
   setView: (view: PageView) => void;
   deviceId?: string;
   setDeviceId: (deviceId: string) => void;
-  /** Credential issued by the POS when pairing completes. */
-  deviceToken?: string;
-  setDeviceToken: (token: string) => void;
   frontendUrl?: string;
   setFrontendUrl: (url: string) => void;
   backendUrl?: string;
@@ -37,25 +34,20 @@ export const useAppStore = create<AppState>()(
       setView: (view: PageView) => set({ view }),
       deviceId: undefined,
       setDeviceId: (deviceId: string) => set({ deviceId }),
-      deviceToken: undefined,
-      setDeviceToken: (token: string) => set({ deviceToken: token }),
       frontendUrl: undefined,
       setFrontendUrl: (url: string) => set({ frontendUrl: url }),
       backendUrl: undefined,
       setBackendUrl: (url: string) => set({ backendUrl: url }),
       mockReaderEnabled: false,
-      setMockReaderEnabled: (enabled: boolean) =>
-        set({ mockReaderEnabled: enabled }),
+      setMockReaderEnabled: (enabled: boolean) => set({ mockReaderEnabled: enabled }),
       paymentResult: null,
-      setPaymentResult: (result: PaymentResultMessage | null) =>
-        set({ paymentResult: result }),
+      setPaymentResult: (result: PaymentResultMessage | null) => set({ paymentResult: result }),
     }),
     {
       name: "tessellatepos-app-store",
       partialize: (state) => ({
         view: state.view,
         deviceId: state.deviceId,
-        deviceToken: state.deviceToken,
         frontendUrl: state.frontendUrl,
         backendUrl: state.backendUrl,
         mockReaderEnabled: state.mockReaderEnabled,
