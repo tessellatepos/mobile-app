@@ -1,0 +1,63 @@
+name: iOS
+
+# Runs on a self-hosted Mac (scripts/setup-macos-runner.sh registers one with
+# the `ios` label). It uses the Mac's Xcode account and keychain for signing.
+# Not run on pull requests: a PR would wait for the Mac to come online.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      export_method:
+        description: How to sign the IPA ("none" builds only the simulator app)
+        type: choice
+        options: [debugging, release-testing, none]
+        default: debugging
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: [self-hosted, macOS, ios]
+    timeout-minutes: 90
+    env:
+      PROJECT: ios/Tessellate.xcodeproj
+      SCHEME: squarereaderhelper
+      TEAM_ID: PMHWWVJ22J
+      OUT: build/ios
+      EXPORT_METHOD: ${{ inputs.export_method || vars.IOS_EXPORT_METHOD || 'debugging' }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      # Downloads the prebuilt React Native xcframeworks and generates the
+      # autolinking package; both are git-ignored and must exist before
+      # Xcode resolves the project's local Swift packages.
+      - run: pnpm exec react-native spm update --yes
+      - name: Build the simulator app
+        run: |
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+              -destination 'generic/platform=iOS Simulator' -derivedDataPath "$OUT/derived" \
+              CODE_SIGNING_ALLOWED=NO build
+          app=$(ls -d "$OUT"/derived/Build/Products/Release-iphonesimulator/*.app)
+          ditto -c -k --keepParent "$app" "$OUT/tessellate-simulator.zip"
+      - name: Archive and export a signed IPA
+        if: env.EXPORT_METHOD != 'none'
+        run: |
+          xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
+              -destination 'generic/platform=iOS' -archivePath "$OUT/Tessellate.xcarchive" \
+              -derivedDataPath "$OUT/derived" -allowProvisioningUpdates archive
+          plist="$OUT/ExportOptions.plist"
+          /usr/libexec/PlistBuddy -c "Add :method string $EXPORT_METHOD" \
+              -c "Add :teamID string $TEAM_ID" -c "Add :signingStyle string automatic" "$plist"
+          xcodebuild -exportArchive -archivePath "$OUT/Tessellate.xcarchive" \
+              -exportOptionsPlist "$plist" -exportPath "$OUT/ipa" -allowProvisioningUpdates
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tessellate-ios-${{ github.sha }}
+          path: |
+            build/ios/tessellate-simulator.zip
+            build/ios/ipa/*.ipa
+          if-no-files-found: error
+          retention-days: 30
