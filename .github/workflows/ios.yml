@@ -50,12 +50,15 @@ jobs:
       # autolinking package; both are git-ignored and must exist before
       # Xcode resolves the project's local Swift packages.
       - run: pnpm exec react-native spm update --yes
+      # Ad-hoc signed ("-"): needs no certificate, and the Square SDK's setup
+      # build phase re-signs its frameworks with this identity.
       - name: Build the simulator app
         run: |
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
               -destination 'generic/platform=iOS Simulator' -derivedDataPath "$OUT/derived" \
               MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
-              CODE_SIGNING_ALLOWED=NO build
+              CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= \
+              build
           app=$(ls -d "$OUT"/derived/Build/Products/Release-iphonesimulator/*.app)
           mkdir -p dist
           ditto -c -k --keepParent "$app" "dist/tessellate-$VERSION_NAME-simulator.zip"
