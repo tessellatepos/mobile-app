@@ -82,8 +82,9 @@ android {
         applicationId "com.tessellate"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        // CI passes -PversionCode and -PversionName; local builds use the defaults.
+        versionCode = (project.findProperty("versionCode") ?: "1") as Integer
+        versionName = project.findProperty("versionName") ?: "1.0"
     }
     signingConfigs {
         debug {
