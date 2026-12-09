@@ -183,7 +183,7 @@ settings:
 
 patchedDependencies:
   '@react-native-async-storage/async-storage': 5854ffb7339770700753f2395dd035a5c1092fbfcbab642b9ab33d6bbfd96986
-  mobile-payments-sdk-react-native: 3025a898abd80c7e288214717f99e4b02fa12cf8372bbb7a2c4385701f74959a
+  mobile-payments-sdk-react-native: f45cfcbad11a9c54f6dada8761acddf02beb57b09e6e127495c1f46832058b29
   react-native-device-info: b8244c8ff7c123168c7e653608594050b5be79bda52a0ee81036da0ff1c0353c
   react-native-permissions: 6f3385f7aa7532fd42aec191d12d410118e1ae954067b8b079e3409da72567b2
   react-native-webview: bcb57e25d603e9c9d7ff57b69972051f5b3782acc854d1ac5966d47e8034209b
@@ -200,7 +200,7 @@ importers:
         version: 0.0.3-alpha
       mobile-payments-sdk-react-native:
         specifier: 2026.10.1
-        version: 2026.10.1(patch_hash=3025a898abd80c7e288214717f99e4b02fa12cf8372bbb7a2c4385701f74959a)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
+        version: 2026.10.1(patch_hash=f45cfcbad11a9c54f6dada8761acddf02beb57b09e6e127495c1f46832058b29)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       react:
         specifier: 19.3.1
         version: 19.3.1
@@ -8207,7 +8207,7 @@ snapshots:
 
   minipass@7.1.3: {}
 
-  mobile-payments-sdk-react-native@2026.10.1(patch_hash=3025a898abd80c7e288214717f99e4b02fa12cf8372bbb7a2c4385701f74959a)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1):
+  mobile-payments-sdk-react-native@2026.10.1(patch_hash=f45cfcbad11a9c54f6dada8761acddf02beb57b09e6e127495c1f46832058b29)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1):
     dependencies:
       react: 19.3.1
       react-native: 0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1)

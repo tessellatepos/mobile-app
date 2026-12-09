@@ -3,14 +3,15 @@ new file mode 100644
 index 0000000..4490b48
 --- /dev/null
 +++ b/Package.swift
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,65 @@
 +// swift-tools-version: 5.9
 +// HAND-WRITTEN (RN's scaffolder refuses mixed Swift + ObjC++ libraries).
 +// The ObjC++ bridge (.mm) never imports this library's Swift, so the two can be
 +// split into separate targets without a circular dependency; they are shipped
 +// as a single product so the Swift class is linked for RCT_EXTERN_MODULE.
-+// The Swift class is public because Xcode pre-links each package target with
-+// `ld -r`, which hides internal symbols from the ObjC target's RCT_EXTERN_MODULE.
++// The Swift class (and its protocol witnesses) are public because Xcode pre-links
++// each package target with `ld -r`, which hides internal symbols from the ObjC
++// target's RCT_EXTERN_MODULE.
 +// Persist with `npx patch-package mobile-payments-sdk-react-native`.
 +
 +import PackageDescription
@@ -93,7 +94,7 @@ index 1d2c832..a177d49 100644
  
  class Mappers {
 diff --git a/ios/MobilePaymentsSdkReactNative.swift b/ios/MobilePaymentsSdkReactNative.swift
-index b32a6e5..af9b8a7 100644
+index b32a6e5..2e50e20 100644
 --- a/ios/MobilePaymentsSdkReactNative.swift
 +++ b/ios/MobilePaymentsSdkReactNative.swift
 @@ -5,7 +5,7 @@ import MockReaderUI
@@ -114,6 +115,59 @@ index b32a6e5..af9b8a7 100644
          return ["AuthorizationStatusChange", "ReaderChanged"]
      }
  
+@@ -603,16 +603,16 @@ class MobilePaymentsReaderObserver: ReaderObserver {
+ }
+ 
+ extension MobilePaymentsSdkReactNative: ReaderPairingDelegate {
+-    func readerPairingDidBegin() {}
++    public func readerPairingDidBegin() {}
+ 
+-    func readerPairingDidFail(with error: Error) {
++    public func readerPairingDidFail(with error: Error) {
+         pairingRejectBlock?("PAIRING_ERROR", error.localizedDescription, error)
+         pairingHandler = nil;
+         pairingRejectBlock = nil
+         pairingResolveBlock = nil
+     }
+ 
+-    func readerPairingDidSucceed() {
++    public func readerPairingDidSucceed() {
+         pairingResolveBlock?(true)
+         pairingHandler = nil;
+         pairingRejectBlock = nil
+@@ -621,7 +621,7 @@ extension MobilePaymentsSdkReactNative: ReaderPairingDelegate {
+ }
+ 
+ extension MobilePaymentsSdkReactNative : AuthorizationStateObserver {
+-    func authorizationStateDidChange(_ authorizationState: AuthorizationState) {
++    public func authorizationStateDidChange(_ authorizationState: AuthorizationState) {
+         if (observingAuthorizationChanges) {
+             sendEvent(withName: "AuthorizationStatusChange", body: ["state": authorizationState.mapToString()] )
+         }
+@@ -629,12 +629,12 @@ extension MobilePaymentsSdkReactNative : AuthorizationStateObserver {
+ }
+ 
+ extension MobilePaymentsSdkReactNative: PaymentManagerDelegate {
+-    func paymentManager(_ paymentManager: PaymentManager, didFinish payment: Payment) {
++    public func paymentManager(_ paymentManager: PaymentManager, didFinish payment: Payment) {
+         startPaymentResolveBlock?(Mappers.mapToDictionary(payment: payment))
+         paymentHandle = nil
+     }
+ 
+-    func paymentManager(_ paymentManager: PaymentManager, didFail payment: Payment, withError error: Error) {
++    public func paymentManager(_ paymentManager: PaymentManager, didFail payment: Payment, withError error: Error) {
+         let paymentError = PaymentError(rawValue: (error as NSError).code)
+         let errorMessage: String
+         switch paymentError {
+@@ -673,7 +673,7 @@ extension MobilePaymentsSdkReactNative: PaymentManagerDelegate {
+         paymentHandle = nil
+     }
+ 
+-    func paymentManager(_ paymentManager: PaymentManager, didCancel payment: Payment) {
++    public func paymentManager(_ paymentManager: PaymentManager, didCancel payment: Payment) {
+         if let paymentDictionary = Mappers.mapToDictionary(payment: payment) as? [String: Any] {
+             let error = NSError.initSquareError(customMessage: paymentDictionary)
+             startPaymentRejectBlock?("PAYMENT_CANCELED", "The payment has been canceled.", error.reactNativeError);
 diff --git a/react-native-spm-prefix.h b/react-native-spm-prefix.h
 new file mode 100644
 index 0000000..af810cc
