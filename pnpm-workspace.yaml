@@ -1,0 +1,18 @@
+# Settings for a standalone install (CI and plain checkouts of this repo).
+# Inside a monorepo harness, the harness's own pnpm-workspace.yaml applies.
+
+# The iOS Swift Package Manager build needs a Package.swift in these native
+# dependencies; the patches add them.
+patchedDependencies:
+  "@react-native-async-storage/async-storage": patches/@react-native-async-storage__async-storage.patch
+  mobile-payments-sdk-react-native: patches/mobile-payments-sdk-react-native.patch
+  react-native-device-info: patches/react-native-device-info.patch
+  react-native-permissions: patches/react-native-permissions.patch
+  react-native-webview: patches/react-native-webview.patch
+
+# Our own packages are published by our CI; skip the release-age wait for them.
+minimumReleaseAgeExclude:
+  - "@tessellatepos/*"
+
+allowBuilds:
+  "@parcel/watcher": false
