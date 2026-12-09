@@ -3,12 +3,14 @@ new file mode 100644
 index 0000000..4490b48
 --- /dev/null
 +++ b/Package.swift
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,64 @@
 +// swift-tools-version: 5.9
 +// HAND-WRITTEN (RN's scaffolder refuses mixed Swift + ObjC++ libraries).
 +// The ObjC++ bridge (.mm) never imports this library's Swift, so the two can be
 +// split into separate targets without a circular dependency; they are shipped
 +// as a single product so the Swift class is linked for RCT_EXTERN_MODULE.
++// The Swift class is public because Xcode pre-links each package target with
++// `ld -r`, which hides internal symbols from the ObjC target's RCT_EXTERN_MODULE.
 +// Persist with `npx patch-package mobile-payments-sdk-react-native`.
 +
 +import PackageDescription
@@ -90,6 +92,28 @@ index 1d2c832..a177d49 100644
  import SquareMobilePaymentsSDK
  
  class Mappers {
+diff --git a/ios/MobilePaymentsSdkReactNative.swift b/ios/MobilePaymentsSdkReactNative.swift
+index b32a6e5..af9b8a7 100644
+--- a/ios/MobilePaymentsSdkReactNative.swift
++++ b/ios/MobilePaymentsSdkReactNative.swift
+@@ -5,7 +5,7 @@ import MockReaderUI
+ import React
+ 
+ @objc(MobilePaymentsSdkReactNative)
+-class MobilePaymentsSdkReactNative: RCTEventEmitter {
++public class MobilePaymentsSdkReactNative: RCTEventEmitter {
+ 
+     private let mobilePaymentsSDK =  MobilePaymentsSDK.shared
+     private var observingAuthorizationChanges = false
+@@ -21,7 +21,7 @@ class MobilePaymentsSdkReactNative: RCTEventEmitter {
+     private var pairingHandler: PairingHandle?
+ 
+     /// We use notifications to propagate authorization status changes and reader changes
+-    override func supportedEvents() -> [String]! {
++    public override func supportedEvents() -> [String]! {
+         return ["AuthorizationStatusChange", "ReaderChanged"]
+     }
+ 
 diff --git a/react-native-spm-prefix.h b/react-native-spm-prefix.h
 new file mode 100644
 index 0000000..af810cc
