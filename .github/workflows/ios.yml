@@ -1,36 +1,51 @@
 name: iOS
 
-# Runs on a self-hosted Mac (scripts/setup-macos-runner.sh registers one with
-# the `ios` label). It uses the Mac's Xcode account and keychain for signing.
-# Not run on pull requests: a PR would wait for the Mac to come online.
+# Builds an unsigned simulator app on every run. When the signing secrets are
+# set, it also archives and exports a signed IPA:
+#   IOS_DIST_CERT_P12           base64 of the signing certificate (.p12)
+#   IOS_DIST_CERT_PASSWORD      the .p12 password
+#   IOS_PROVISIONING_PROFILE    base64 of the .mobileprovision for com.tessellatepos
+# IOS_EXPORT_METHOD (repo variable) must match the profile: release-testing
+# (ad hoc, the default), debugging (development) or app-store-connect.
+# A published GitHub release gets the outputs attached as release assets.
 on:
+  pull_request:
   push:
     branches: [main]
+  release:
+    types: [published]
   workflow_dispatch:
-    inputs:
-      export_method:
-        description: How to sign the IPA ("none" builds only the simulator app)
-        type: choice
-        options: [debugging, release-testing, none]
-        default: debugging
 
 concurrency:
   group: ios-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'release' }}
 
 jobs:
   build:
-    runs-on: [self-hosted, macOS, ios]
+    runs-on: macos-latest
     timeout-minutes: 90
+    permissions:
+      contents: read
     env:
       PROJECT: ios/Tessellate.xcodeproj
       SCHEME: tessellatepos
+      BUNDLE_ID: com.tessellatepos
       TEAM_ID: PMHWWVJ22J
       OUT: build/ios
-      EXPORT_METHOD: ${{ inputs.export_method || vars.IOS_EXPORT_METHOD || 'debugging' }}
+      EXPORT_METHOD: ${{ vars.IOS_EXPORT_METHOD || 'release-testing' }}
+      HAS_SIGNING: ${{ secrets.IOS_DIST_CERT_P12 != '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup
+      # Releases use the tag; other builds use package.json's version. iOS
+      # needs a numeric marketing version, so the pre-release part is dropped.
+      - name: Set the version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -n "$TAG" ]; then name="${TAG#v}"; else name="$(node -p 'require("./package.json").version')+${GITHUB_SHA::7}"; fi
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+          echo "MARKETING_VERSION=${name%%[-+]*}" >> "$GITHUB_ENV"
       # Downloads the prebuilt React Native xcframeworks and generates the
       # autolinking package; both are git-ignored and must exist before
       # Xcode resolves the project's local Swift packages.
@@ -39,25 +54,75 @@ jobs:
         run: |
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
               -destination 'generic/platform=iOS Simulator' -derivedDataPath "$OUT/derived" \
+              MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
               CODE_SIGNING_ALLOWED=NO build
           app=$(ls -d "$OUT"/derived/Build/Products/Release-iphonesimulator/*.app)
-          ditto -c -k --keepParent "$app" "$OUT/tessellate-simulator.zip"
-      - name: Archive and export a signed IPA
-        if: env.EXPORT_METHOD != 'none'
+          mkdir -p dist
+          ditto -c -k --keepParent "$app" "dist/tessellate-$VERSION_NAME-simulator.zip"
+      - name: Install the signing certificate and profile
+        if: env.HAS_SIGNING == 'true'
+        env:
+          P12: ${{ secrets.IOS_DIST_CERT_P12 }}
+          P12_PASSWORD: ${{ secrets.IOS_DIST_CERT_PASSWORD }}
+          PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
         run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          pass="$(uuidgen)"
+          security create-keychain -p "$pass" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$pass" "$keychain"
+          printf '%s' "$P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -P "$P12_PASSWORD" -A -t cert -f pkcs12 -k "$keychain"
+          security set-key-partition-list -S apple-tool:,apple: -k "$pass" "$keychain" >/dev/null
+          # shellcheck disable=SC2046
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+
+          profile="$RUNNER_TEMP/app.mobileprovision"
+          printf '%s' "$PROFILE" | base64 --decode > "$profile"
+          plist="$(security cms -D -i "$profile")"
+          uuid="$(plutil -extract UUID raw - <<<"$plist")"
+          for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+              mkdir -p "$dir" && cp "$profile" "$dir/$uuid.mobileprovision"
+          done
+          echo "PROFILE_NAME=$(plutil -extract Name raw - <<<"$plist")" >> "$GITHUB_ENV"
+      - name: Archive and export a signed IPA
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          identity="Apple Distribution"
+          [ "$EXPORT_METHOD" = debugging ] && identity="Apple Development"
           xcodebuild -project "$PROJECT" -scheme "$SCHEME" -configuration Release \
               -destination 'generic/platform=iOS' -archivePath "$OUT/Tessellate.xcarchive" \
-              -derivedDataPath "$OUT/derived" -allowProvisioningUpdates archive
-          plist="$OUT/ExportOptions.plist"
+              -derivedDataPath "$OUT/derived" \
+              MARKETING_VERSION="$MARKETING_VERSION" CURRENT_PROJECT_VERSION="$GITHUB_RUN_NUMBER" \
+              CODE_SIGN_STYLE=Manual DEVELOPMENT_TEAM="$TEAM_ID" CODE_SIGN_IDENTITY="$identity" \
+              PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" archive
+          options="$OUT/ExportOptions.plist"
           /usr/libexec/PlistBuddy -c "Add :method string $EXPORT_METHOD" \
-              -c "Add :teamID string $TEAM_ID" -c "Add :signingStyle string automatic" "$plist"
+              -c "Add :teamID string $TEAM_ID" -c "Add :signingStyle string manual" \
+              -c "Add :provisioningProfiles dict" \
+              -c "Add :provisioningProfiles:$BUNDLE_ID string $PROFILE_NAME" "$options"
           xcodebuild -exportArchive -archivePath "$OUT/Tessellate.xcarchive" \
-              -exportOptionsPlist "$plist" -exportPath "$OUT/ipa" -allowProvisioningUpdates
+              -exportOptionsPlist "$options" -exportPath "$OUT/ipa"
+          mv "$OUT"/ipa/*.ipa "dist/tessellate-$VERSION_NAME.ipa"
       - uses: actions/upload-artifact@v7
         with:
-          name: tessellate-ios-${{ github.sha }}
-          path: |
-            build/ios/tessellate-simulator.zip
-            build/ios/ipa/*.ipa
+          name: tessellate-ios
+          path: dist/
           if-no-files-found: error
           retention-days: 30
+
+  # Kept apart from the build so only this small job gets write access.
+  attach:
+    if: github.event_name == 'release'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tessellate-ios
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" tessellate-* --clobber -R "$GITHUB_REPOSITORY"
