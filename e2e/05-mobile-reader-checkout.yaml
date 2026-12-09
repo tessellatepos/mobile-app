@@ -1,4 +1,4 @@
-appId: com.tessellate
+appId: com.tessellatepos
 ---
 # Requires an already-paired device with a location assigned (run after 03-onboarding-pair-and-till.yaml).
 # Verifies WebView storefront -> cart -> Checkout -> Mobile Reader bridge (START_PAYMENT -> PaymentSheet -> PAYMENT_FAILED)

@@ -1,4 +1,4 @@
-appId: com.tessellate
+appId: com.tessellatepos
 env:
   ADMIN_PIN: "1234"
 ---

@@ -1,4 +1,4 @@
-package com.tessellate
+package com.tessellatepos
 
 import android.app.Application
 import com.facebook.react.PackageList
