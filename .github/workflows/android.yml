@@ -1,0 +1,66 @@
+name: Android
+
+# Builds a release APK for testing. It is signed with the debug keystore
+# (see android/app/build.gradle), so it installs on any device but is not a
+# store build. PRs and main keep it in the run's Artifacts; a published
+# GitHub release also gets it attached as a release asset.
+on:
+  pull_request:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name != 'release' }}
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v6
+      # Releases use the tag (0.0.4-alpha); other builds use package.json's
+      # version plus the commit (0.0.3-alpha+abc1234). The run number is the
+      # versionCode, so each build installs over the previous one.
+      - name: Set the version
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if [ -n "$TAG" ]; then name="${TAG#v}"; else name="$(node -p 'require("./package.json").version')+${GITHUB_SHA::7}"; fi
+          echo "VERSION_NAME=$name" >> "$GITHUB_ENV"
+      - working-directory: android
+        run: ./gradlew assembleRelease -PversionName="$VERSION_NAME" -PversionCode="$GITHUB_RUN_NUMBER"
+      - run: mv android/app/build/outputs/apk/release/app-release.apk "tessellate-$VERSION_NAME.apk"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tessellate-android
+          path: tessellate-*.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  # Kept apart from the build so only this small job gets write access.
+  attach:
+    if: github.event_name == 'release'
+    needs: apk
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: tessellate-android
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" tessellate-*.apk --clobber -R "$GITHUB_REPOSITORY"

@@ -1,0 +1,183 @@
+diff --git a/Package.swift b/Package.swift
+new file mode 100644
+index 0000000..4490b48
+--- /dev/null
++++ b/Package.swift
+@@ -0,0 +1,65 @@
++// swift-tools-version: 5.9
++// HAND-WRITTEN (RN's scaffolder refuses mixed Swift + ObjC++ libraries).
++// The ObjC++ bridge (.mm) never imports this library's Swift, so the two can be
++// split into separate targets without a circular dependency; they are shipped
++// as a single product so the Swift class is linked for RCT_EXTERN_MODULE.
++// The Swift class (and its protocol witnesses) are public because Xcode pre-links
++// each package target with `ld -r`, which hides internal symbols from the ObjC
++// target's RCT_EXTERN_MODULE.
++// Persist with `npx patch-package mobile-payments-sdk-react-native`.
++
++import PackageDescription
++
++let reactDeps: [Target.Dependency] = [
++    .product(name: "ReactHeaders", package: "ReactNative"),
++    .product(name: "ReactNativeHeaders", package: "ReactNative"),
++    .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
++    .product(name: "ReactAppHeaders", package: "React-GeneratedCode"),
++]
++
++let package = Package(
++    name: "mobile-payments-sdk-react-native",
++    platforms: [.iOS("17.1")],
++    products: [
++        .library(
++            name: "mobile-payments-sdk-react-native",
++            targets: ["MobilePaymentsSdkReactNativeObjC", "MobilePaymentsSdkReactNativeSwift"]
++        ),
++    ],
++    dependencies: [
++        .package(name: "ReactNative", path: "../../../../xcframeworks"),
++        .package(name: "React-GeneratedCode", path: "../../../ios"),
++        .package(url: "https://github.com/square/mobile-payments-sdk-ios", exact: "2.7.0"),
++    ],
++    targets: [
++        .target(
++            name: "MobilePaymentsSdkReactNativeObjC",
++            dependencies: reactDeps + [
++                .product(name: "SquareMobilePaymentsSDK", package: "mobile-payments-sdk-ios"),
++            ],
++            path: ".",
++            sources: [
++                "ios/MobilePaymentsSdkReactNative.mm",
++                "ios/SquareSDKInitializer.mm",
++                "ios/SquareSDKInitializer.h",
++            ],
++            publicHeadersPath: "ios",
++            cSettings: [.headerSearchPath("ios"), .headerSearchPath("."), .unsafeFlags(["-include", "react-native-spm-prefix.h"])],
++            cxxSettings: [.headerSearchPath("ios"), .headerSearchPath("."), .unsafeFlags(["-include", "react-native-spm-prefix.h"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))]
++        ),
++        .target(
++            name: "MobilePaymentsSdkReactNativeSwift",
++            dependencies: reactDeps + [
++                .product(name: "SquareMobilePaymentsSDK", package: "mobile-payments-sdk-ios"),
++                .product(name: "MockReaderUI", package: "mobile-payments-sdk-ios"),
++            ],
++            path: ".",
++            sources: [
++                "ios/Mappers.swift",
++                "ios/Extensions.swift",
++                "ios/MobilePaymentsSdkReactNative.swift",
++            ]
++        ),
++    ],
++    cxxLanguageStandard: .cxx20
++)
+diff --git a/ios/Extensions.swift b/ios/Extensions.swift
+index 6ca1d88..1720a41 100644
+--- a/ios/Extensions.swift
++++ b/ios/Extensions.swift
+@@ -5,6 +5,7 @@
+ //  Created by Plinio Correa on 1/16/25.
+ //
+ 
++import Foundation
+ import SquareMobilePaymentsSDK
+ 
+ private let SquareErrorDebugCodeKey = "com.squareup.MobilePaymentsSDK.ErrorDebugCode"
+diff --git a/ios/Mappers.swift b/ios/Mappers.swift
+index 1d2c832..a177d49 100644
+--- a/ios/Mappers.swift
++++ b/ios/Mappers.swift
+@@ -5,6 +5,7 @@
+ //  Created by Plinio Correa on 1/16/25.
+ //
+ 
++import Foundation
+ import SquareMobilePaymentsSDK
+ 
+ class Mappers {
+diff --git a/ios/MobilePaymentsSdkReactNative.swift b/ios/MobilePaymentsSdkReactNative.swift
+index b32a6e5..2e50e20 100644
+--- a/ios/MobilePaymentsSdkReactNative.swift
++++ b/ios/MobilePaymentsSdkReactNative.swift
+@@ -5,7 +5,7 @@ import MockReaderUI
+ import React
+ 
+ @objc(MobilePaymentsSdkReactNative)
+-class MobilePaymentsSdkReactNative: RCTEventEmitter {
++public class MobilePaymentsSdkReactNative: RCTEventEmitter {
+ 
+     private let mobilePaymentsSDK =  MobilePaymentsSDK.shared
+     private var observingAuthorizationChanges = false
+@@ -21,7 +21,7 @@ class MobilePaymentsSdkReactNative: RCTEventEmitter {
+     private var pairingHandler: PairingHandle?
+ 
+     /// We use notifications to propagate authorization status changes and reader changes
+-    override func supportedEvents() -> [String]! {
++    public override func supportedEvents() -> [String]! {
+         return ["AuthorizationStatusChange", "ReaderChanged"]
+     }
+ 
+@@ -603,16 +603,16 @@ class MobilePaymentsReaderObserver: ReaderObserver {
+ }
+ 
+ extension MobilePaymentsSdkReactNative: ReaderPairingDelegate {
+-    func readerPairingDidBegin() {}
++    public func readerPairingDidBegin() {}
+ 
+-    func readerPairingDidFail(with error: Error) {
++    public func readerPairingDidFail(with error: Error) {
+         pairingRejectBlock?("PAIRING_ERROR", error.localizedDescription, error)
+         pairingHandler = nil;
+         pairingRejectBlock = nil
+         pairingResolveBlock = nil
+     }
+ 
+-    func readerPairingDidSucceed() {
++    public func readerPairingDidSucceed() {
+         pairingResolveBlock?(true)
+         pairingHandler = nil;
+         pairingRejectBlock = nil
+@@ -621,7 +621,7 @@ extension MobilePaymentsSdkReactNative: ReaderPairingDelegate {
+ }
+ 
+ extension MobilePaymentsSdkReactNative : AuthorizationStateObserver {
+-    func authorizationStateDidChange(_ authorizationState: AuthorizationState) {
++    public func authorizationStateDidChange(_ authorizationState: AuthorizationState) {
+         if (observingAuthorizationChanges) {
+             sendEvent(withName: "AuthorizationStatusChange", body: ["state": authorizationState.mapToString()] )
+         }
+@@ -629,12 +629,12 @@ extension MobilePaymentsSdkReactNative : AuthorizationStateObserver {
+ }
+ 
+ extension MobilePaymentsSdkReactNative: PaymentManagerDelegate {
+-    func paymentManager(_ paymentManager: PaymentManager, didFinish payment: Payment) {
++    public func paymentManager(_ paymentManager: PaymentManager, didFinish payment: Payment) {
+         startPaymentResolveBlock?(Mappers.mapToDictionary(payment: payment))
+         paymentHandle = nil
+     }
+ 
+-    func paymentManager(_ paymentManager: PaymentManager, didFail payment: Payment, withError error: Error) {
++    public func paymentManager(_ paymentManager: PaymentManager, didFail payment: Payment, withError error: Error) {
+         let paymentError = PaymentError(rawValue: (error as NSError).code)
+         let errorMessage: String
+         switch paymentError {
+@@ -673,7 +673,7 @@ extension MobilePaymentsSdkReactNative: PaymentManagerDelegate {
+         paymentHandle = nil
+     }
+ 
+-    func paymentManager(_ paymentManager: PaymentManager, didCancel payment: Payment) {
++    public func paymentManager(_ paymentManager: PaymentManager, didCancel payment: Payment) {
+         if let paymentDictionary = Mappers.mapToDictionary(payment: payment) as? [String: Any] {
+             let error = NSError.initSquareError(customMessage: paymentDictionary)
+             startPaymentRejectBlock?("PAYMENT_CANCELED", "The payment has been canceled.", error.reactNativeError);
+diff --git a/react-native-spm-prefix.h b/react-native-spm-prefix.h
+new file mode 100644
+index 0000000..af810cc
+--- /dev/null
++++ b/react-native-spm-prefix.h
+@@ -0,0 +1,7 @@
++// Mirrors the CocoaPods prefix header (generated by RN spm scaffold for other libs).
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++#if __has_include(<UIKit/UIKit.h>)
++#import <UIKit/UIKit.h>
++#endif
++#endif

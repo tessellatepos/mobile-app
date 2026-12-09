@@ -1,4 +1,4 @@
-appId: com.tessellate
+appId: com.tessellatepos
 ---
 # Verifies MOB-14 (cold restart preserves paired state and skips Onboarding)
 # and MOB-13 (a revoked device token unlocks Settings on PIN check so staff can re-pair).

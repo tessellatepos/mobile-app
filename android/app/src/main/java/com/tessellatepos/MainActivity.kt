@@ -1,4 +1,4 @@
-package com.tessellate
+package com.tessellatepos
 
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate

@@ -1,0 +1,268 @@
+diff --git a/Package.swift b/Package.swift
+new file mode 100644
+index 0000000..44335b6
+--- /dev/null
++++ b/Package.swift
+@@ -0,0 +1,53 @@
++// swift-tools-version: 5.9
++// HAND-WRITTEN (RN's scaffolder refuses mixed Swift + ObjC++ libraries).
++// AsyncStorage.mm imports the Swift target's generated header, so the Swift
++// target is named "AsyncStorage" to match <AsyncStorage/AsyncStorage-Swift.h>.
++// Persist with `npx patch-package @react-native-async-storage/async-storage`.
++
++import PackageDescription
++
++let reactDeps: [Target.Dependency] = [
++    .product(name: "ReactHeaders", package: "ReactNative"),
++    .product(name: "ReactNativeHeaders", package: "ReactNative"),
++    .product(name: "ReactNativeDependenciesHeaders", package: "ReactNative"),
++    .product(name: "ReactAppHeaders", package: "React-GeneratedCode"),
++]
++
++let package = Package(
++    name: "AsyncStorage",
++    platforms: [.iOS("15.1")],
++    products: [
++        .library(name: "AsyncStorage", targets: ["AsyncStorageObjC", "AsyncStorage"]),
++    ],
++    dependencies: [
++        .package(name: "ReactNative", path: "../../../../xcframeworks"),
++        .package(name: "React-GeneratedCode", path: "../../../ios"),
++    ],
++    targets: [
++        .binaryTarget(
++            name: "SharedAsyncStorage",
++            path: "apple-frameworks/SharedAsyncStorage.xcframework"
++        ),
++        .target(
++            name: "AsyncStorage",
++            dependencies: reactDeps + ["SharedAsyncStorage"],
++            path: ".",
++            sources: ["apple/storage/RNStorage.swift", "apple/storage/StorageRegistry.swift"]
++        ),
++        .target(
++            name: "AsyncStorageObjC",
++            dependencies: reactDeps + ["AsyncStorage", "SharedAsyncStorage"],
++            path: ".",
++            sources: [
++                "apple/AsyncStorage.mm",
++                "apple/AsyncStorage.h",
++                "apple/legacy_storage/RNCAsyncStorage.mm",
++                "apple/legacy_storage/RNCAsyncStorage.h",
++            ],
++            publicHeadersPath: "apple",
++            cSettings: [.headerSearchPath("apple"), .headerSearchPath("apple/legacy_storage"), .headerSearchPath("."), .unsafeFlags(["-include", "react-native-spm-prefix.h"])],
++            cxxSettings: [.headerSearchPath("apple"), .headerSearchPath("apple/legacy_storage"), .headerSearchPath("."), .unsafeFlags(["-include", "react-native-spm-prefix.h"]), .define("DEBUG", .when(configuration: .debug)), .define("NDEBUG", .when(configuration: .release))]
++        ),
++    ],
++    cxxLanguageStandard: .cxx20
++)
+diff --git a/apple/AsyncStorage.mm b/apple/AsyncStorage.mm
+index 61006c1..c9e544e 100644
+--- a/apple/AsyncStorage.mm
++++ b/apple/AsyncStorage.mm
+@@ -4,11 +4,35 @@
+ 
+ #if !TARGET_OS_VISION
+ 
+-#if __has_include("AsyncStorage-Swift.h")
+-#import "AsyncStorage-Swift.h"
+-#elif __has_include(<AsyncStorage/AsyncStorage-Swift.h>)
+-#import <AsyncStorage/AsyncStorage-Swift.h>
+-#endif
++// SwiftPM cannot expose a Swift target's generated header to an ObjC target
++// in the same package, so the Swift classes are reached through protocols and
++// resolved at runtime instead of via AsyncStorage-Swift.h.
++@protocol ASRNStorage <NSObject>
++- (void)getWithKeys:(NSArray<NSString *> *)keys
++           resolver:(RCTPromiseResolveBlock)resolver
++           rejecter:(RCTPromiseRejectBlock)rejecter;
++- (void)setWithValues:(NSArray<NSDictionary<NSString *, NSString *> *> *)values
++             resolver:(RCTPromiseResolveBlock)resolver
++             rejecter:(RCTPromiseRejectBlock)rejecter;
++- (void)removeWithKeys:(NSArray<NSString *> *)keys
++              resolver:(RCTPromiseResolveBlock)resolver
++              rejecter:(RCTPromiseRejectBlock)rejecter;
++- (void)allKeysWithResolver:(RCTPromiseResolveBlock)resolver
++                   rejecter:(RCTPromiseRejectBlock)rejecter;
++- (void)clearWithResolver:(RCTPromiseResolveBlock)resolver
++                 rejecter:(RCTPromiseRejectBlock)rejecter;
++@end
++
++@protocol ASStorageRegistry <NSObject>
++- (id<ASRNStorage>)getRNStorageWithDbName:(NSString *)dbName;
++@end
++
++static id<ASRNStorage> ASGetStorage(NSString *dbName)
++{
++    Class registryClass = NSClassFromString(@"AsyncStorage.StorageRegistry");
++    id<ASStorageRegistry> registry = [registryClass performSelector:@selector(shared)];
++    return [registry getRNStorageWithDbName:dbName];
++}
+ 
+ #endif
+ 
+@@ -22,7 +46,7 @@ RCT_EXPORT_METHOD(getValues
+                   : (RCTPromiseResolveBlock)resolve reject
+                   : (RCTPromiseRejectBlock)reject)
+ {
+-    RNStorage *db = [StorageRegistry.shared getRNStorageWithDbName:dbName];
++    id<ASRNStorage> db = ASGetStorage(dbName);
+     [db getWithKeys:keys resolver:resolve rejecter:reject];
+ }
+ 
+@@ -33,7 +57,7 @@ RCT_EXPORT_METHOD(setValues
+                   : (nonnull RCTPromiseRejectBlock)reject)
+ {
+ 
+-    RNStorage *db = [StorageRegistry.shared getRNStorageWithDbName:dbName];
++    id<ASRNStorage> db = ASGetStorage(dbName);
+     [db setWithValues:values resolver:resolve rejecter:reject];
+ }
+ 
+@@ -44,7 +68,7 @@ RCT_EXPORT_METHOD(removeValues
+                   : (nonnull RCTPromiseRejectBlock)reject)
+ {
+ 
+-    RNStorage *db = [StorageRegistry.shared getRNStorageWithDbName:dbName];
++    id<ASRNStorage> db = ASGetStorage(dbName);
+     [db removeWithKeys:keys resolver:resolve rejecter:reject];
+ }
+ 
+@@ -54,7 +78,7 @@ RCT_EXPORT_METHOD(clearStorage
+                   : (nonnull RCTPromiseRejectBlock)reject)
+ {
+ 
+-    RNStorage *db = [StorageRegistry.shared getRNStorageWithDbName:dbName];
++    id<ASRNStorage> db = ASGetStorage(dbName);
+     [db clearWithResolver:resolve rejecter:reject];
+ }
+ 
+@@ -64,7 +88,7 @@ RCT_EXPORT_METHOD(getKeys
+                   : (nonnull RCTPromiseRejectBlock)reject)
+ {
+ 
+-    RNStorage *db = [StorageRegistry.shared getRNStorageWithDbName:dbName];
++    id<ASRNStorage> db = ASGetStorage(dbName);
+     [db allKeysWithResolver:resolve rejecter:reject];
+ }
+ #endif
+diff --git a/apple/storage/StorageRegistry.swift b/apple/storage/StorageRegistry.swift
+index f84b056..04860ec 100644
+--- a/apple/storage/StorageRegistry.swift
++++ b/apple/storage/StorageRegistry.swift
+@@ -1,4 +1,5 @@
+ #if !os(visionOS) // not supported
++    import Foundation
+     import SharedAsyncStorage
+ 
+     /**
+diff --git a/apple-frameworks/SharedAsyncStorage.xcframework/ios-arm64/SharedAsyncStorage.framework/Info.plist b/apple-frameworks/SharedAsyncStorage.xcframework/ios-arm64/SharedAsyncStorage.framework/Info.plist
+index 0bc91f7..a804979 100644
+--- a/apple-frameworks/SharedAsyncStorage.xcframework/ios-arm64/SharedAsyncStorage.framework/Info.plist
++++ b/apple-frameworks/SharedAsyncStorage.xcframework/ios-arm64/SharedAsyncStorage.framework/Info.plist
+@@ -2,34 +2,34 @@
+ <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+ <plist version="1.0">
+ <dict>
+-    <key>CFBundleExecutable</key>
+-    <string>SharedAsyncStorage</string>
+-    <key>CFBundleIdentifier</key>
+-    <string>org.asyncstorage.shared_storage</string>
+-    <key>CFBundleInfoDictionaryVersion</key>
+-    <string>6.0</string>
+-    <key>CFBundleName</key>
+-    <string>SharedAsyncStorage</string>
+-    <key>CFBundlePackageType</key>
+-    <string>FMWK</string>
+-    <key>CFBundleShortVersionString</key>
+-    <string>1.0</string>
+-    <key>CFBundleSupportedPlatforms</key>
+-    <array>
+-        <string>iPhoneOS</string>
+-    </array>
+-    <key>CFBundleVersion</key>
+-    <string>1</string>
+-    <key>MinimumOSVersion</key>
+-    <string>13.0</string>
+-    <key>UIDeviceFamily</key>
+-    <array>
+-        <integer>1</integer>
+-        <integer>2</integer>       
+-    </array>
+-    <key>UIRequiredDeviceCapabilities</key>
+-    <array>
+-        <string>arm64</string>
+-    </array>
++	<key>CFBundleExecutable</key>
++	<string>SharedAsyncStorage</string>
++	<key>CFBundleIdentifier</key>
++	<string>org.asyncstorage.shared-storage</string>
++	<key>CFBundleInfoDictionaryVersion</key>
++	<string>6.0</string>
++	<key>CFBundleName</key>
++	<string>SharedAsyncStorage</string>
++	<key>CFBundlePackageType</key>
++	<string>FMWK</string>
++	<key>CFBundleShortVersionString</key>
++	<string>1.0</string>
++	<key>CFBundleSupportedPlatforms</key>
++	<array>
++		<string>iPhoneOS</string>
++	</array>
++	<key>CFBundleVersion</key>
++	<string>1</string>
++	<key>MinimumOSVersion</key>
++	<string>13.0</string>
++	<key>UIDeviceFamily</key>
++	<array>
++		<integer>1</integer>
++		<integer>2</integer>
++	</array>
++	<key>UIRequiredDeviceCapabilities</key>
++	<array>
++		<string>arm64</string>
++	</array>
+ </dict>
+-</plist>
+\ No newline at end of file
++</plist>
+diff --git a/apple-frameworks/SharedAsyncStorage.xcframework/ios-arm64_x86_64-simulator/SharedAsyncStorage.framework/Info.plist b/apple-frameworks/SharedAsyncStorage.xcframework/ios-arm64_x86_64-simulator/SharedAsyncStorage.framework/Info.plist
+index 497b9f2..abaa1f1 100644
+--- a/apple-frameworks/SharedAsyncStorage.xcframework/ios-arm64_x86_64-simulator/SharedAsyncStorage.framework/Info.plist
++++ b/apple-frameworks/SharedAsyncStorage.xcframework/ios-arm64_x86_64-simulator/SharedAsyncStorage.framework/Info.plist
+@@ -5,7 +5,7 @@
+ 	<key>CFBundleExecutable</key>
+ 	<string>SharedAsyncStorage</string>
+ 	<key>CFBundleIdentifier</key>
+-	<string>org.asyncstorage.shared_storage</string>
++	<string>org.asyncstorage.shared-storage</string>
+ 	<key>CFBundleInfoDictionaryVersion</key>
+ 	<string>6.0</string>
+ 	<key>CFBundleName</key>
+diff --git a/apple-frameworks/SharedAsyncStorage.xcframework/macos-arm64_x86_64/SharedAsyncStorage.framework/Resources/Info.plist b/apple-frameworks/SharedAsyncStorage.xcframework/macos-arm64_x86_64/SharedAsyncStorage.framework/Resources/Info.plist
+index b163188..e477684 100644
+--- a/apple-frameworks/SharedAsyncStorage.xcframework/macos-arm64_x86_64/SharedAsyncStorage.framework/Resources/Info.plist
++++ b/apple-frameworks/SharedAsyncStorage.xcframework/macos-arm64_x86_64/SharedAsyncStorage.framework/Resources/Info.plist
+@@ -5,7 +5,7 @@
+ 	<key>CFBundleExecutable</key>
+ 	<string>SharedAsyncStorage</string>
+ 	<key>CFBundleIdentifier</key>
+-	<string>org.asyncstorage.shared_storage</string>
++	<string>org.asyncstorage.shared-storage</string>
+ 	<key>CFBundleInfoDictionaryVersion</key>
+ 	<string>6.0</string>
+ 	<key>CFBundleName</key>
+diff --git a/react-native-spm-prefix.h b/react-native-spm-prefix.h
+new file mode 100644
+index 0000000..af810cc
+--- /dev/null
++++ b/react-native-spm-prefix.h
+@@ -0,0 +1,7 @@
++// Mirrors the CocoaPods prefix header (generated by RN spm scaffold for other libs).
++#ifdef __OBJC__
++#import <Foundation/Foundation.h>
++#if __has_include(<UIKit/UIKit.h>)
++#import <UIKit/UIKit.h>
++#endif
++#endif

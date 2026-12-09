@@ -1,0 +1,17 @@
+name: Set up pnpm
+description: Install pnpm and Node, then install dependencies from the lockfile (this also applies patches/).
+
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/setup@v3
+      with:
+        version: 12.23.0
+        runtime: node@26
+        require-lockfile: true
+        install: false
+        cache: true
+    - shell: bash
+      env:
+        HUSKY: "0"
+      run: pnpm install --frozen-lockfile

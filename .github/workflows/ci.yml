@@ -1,0 +1,39 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - run: pnpm lint
+      # Type-check against the newest SDK from main, so PRs that need
+      # unreleased SDK changes can pass. The nightly comes from GitHub
+      # Packages; until the SDK publishes one, the pinned release is used.
+      - name: Use the nightly SDK
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # pnpm expands ${NODE_AUTH_TOKEN} itself, so the token is never written to disk.
+          printf '%s\n' '@tessellatepos:registry=https://npm.pkg.github.com' \
+              '//npm.pkg.github.com/:_authToken=${NODE_AUTH_TOKEN}' > .npmrc
+          if pnpm add --save-exact @tessellatepos/sdk@nightly; then
+              echo "SDK: $(node -p 'require("./package.json").dependencies["@tessellatepos/sdk"]') (nightly)" >> "$GITHUB_STEP_SUMMARY"
+          else
+              echo "::warning::No @tessellatepos/sdk nightly available; type-checking against the pinned release."
+          fi
+          rm .npmrc
+      - run: pnpm typecheck
+      - run: pnpm test

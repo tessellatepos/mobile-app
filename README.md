@@ -1,3 +1,41 @@
+# Tessellate mobile app
+
+## Install
+
+```sh
+pnpm install   # also applies patches/ (Package.swift files for the iOS SPM build)
+```
+
+## CI and builds
+
+All builds run on GitHub-hosted runners.
+
+| Workflow | When | Output |
+|---|---|---|
+| `ci.yml` | PRs, `main` | lint, typecheck (against the SDK nightly when one exists), jest |
+| `android.yml` | PRs, `main`, releases, manual | release APK, signed with the debug key |
+| `ios.yml` | PRs, `main`, releases, manual | simulator app (zip), plus a signed IPA when signing is set up |
+
+Builds land in the run's Artifacts. Publishing a GitHub release also attaches
+them to that release, versioned from its tag (for example
+`tessellate-0.0.4-alpha.apk`).
+
+### iOS signing
+
+Without these secrets the iOS job builds only the simulator app:
+
+| Secret | Value |
+|---|---|
+| `IOS_DIST_CERT_P12` | `base64 -i cert.p12`, the signing certificate exported from Keychain Access |
+| `IOS_DIST_CERT_PASSWORD` | the password chosen when exporting it |
+| `IOS_PROVISIONING_PROFILE` | `base64 -i profile.mobileprovision`, for `com.tessellatepos` |
+
+The `IOS_EXPORT_METHOD` repo variable must match the profile type:
+`release-testing` (ad hoc, the default), `debugging` (development) or
+`app-store-connect`.
+
+---
+
 This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
 
 # Getting Started
