@@ -40,7 +40,9 @@ export default function PinSheet({ onUnlock, onClose }: Props) {
 
   const change = (value: string) => {
     setPin(value);
-    if (value.length === PIN_LENGTH && !checking) void submit(value);
+    if (value.length === PIN_LENGTH && !checking) {
+      void submit(value);
+    }
   };
 
   return (
@@ -58,7 +60,9 @@ export default function PinSheet({ onUnlock, onClose }: Props) {
         label="Unlock"
         loading={checking}
         disabled={pin.length < PIN_LENGTH}
-        onPress={() => void submit(pin)}
+        onPress={() => {
+          void submit(pin);
+        }}
       />
     </Sheet>
   );

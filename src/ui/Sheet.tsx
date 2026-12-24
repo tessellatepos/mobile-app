@@ -1,5 +1,12 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, Text, View } from "react-native";
+import {
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { radius, spacing, useTheme } from "../theme.ts";
 
@@ -34,33 +41,21 @@ export default function Sheet({
       <Pressable
         accessibilityLabel="Close"
         onPress={dismissible ? onClose : undefined}
-        style={{ flex: 1, backgroundColor: t.backdrop }}
+        style={[styles.backdrop, { backgroundColor: t.backdrop }]}
       />
       <View
-        style={{
-          maxHeight: "88%",
-          backgroundColor: t.card,
-          borderTopLeftRadius: radius * 2,
-          borderTopRightRadius: radius * 2,
-          paddingBottom: insets.bottom + spacing.md,
-        }}
+        style={[
+          styles.sheet,
+          {
+            backgroundColor: t.card,
+            paddingBottom: insets.bottom + spacing.md,
+          },
+        ]}
       >
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            padding: spacing.md,
-            paddingBottom: spacing.sm,
-          }}
-        >
+        <View style={styles.header}>
           <Text
             accessibilityRole="header"
-            style={{
-              flex: 1,
-              color: t.foreground,
-              fontSize: 20,
-              fontWeight: "700",
-            }}
+            style={[styles.title, { color: t.foreground }]}
           >
             {title}
           </Text>
@@ -71,7 +66,7 @@ export default function Sheet({
               hitSlop={12}
               onPress={onClose}
             >
-              <Text style={{ color: t.mutedForeground, fontSize: 16 }}>
+              <Text style={[styles.closeText, { color: t.mutedForeground }]}>
                 Done
               </Text>
             </Pressable>
@@ -91,3 +86,20 @@ export default function Sheet({
     </Modal>
   );
 }
+
+const styles = StyleSheet.create({
+  backdrop: { flex: 1 },
+  sheet: {
+    maxHeight: "88%",
+    borderTopLeftRadius: radius * 2,
+    borderTopRightRadius: radius * 2,
+  },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    padding: spacing.md,
+    paddingBottom: spacing.sm,
+  },
+  title: { flex: 1, fontSize: 20, fontWeight: "700" },
+  closeText: { fontSize: 16 },
+});

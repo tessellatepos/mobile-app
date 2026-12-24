@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 import Sheet from "../ui/Sheet.tsx";
 import Button from "../ui/Button.tsx";
 import { Notice } from "../ui/Layout.tsx";
@@ -105,17 +105,17 @@ export default function PaymentSheet({
 
   return (
     <Sheet visible title="Card payment" onClose={cancel} dismissible={false}>
-      <View style={{ alignItems: "center", gap: spacing.sm }}>
-        <Text style={{ color: t.mutedForeground, fontSize: 14 }}>
+      <View style={styles.summary}>
+        <Text style={[styles.orderLabel, { color: t.mutedForeground }]}>
           Order {orderId}
         </Text>
-        <Text style={{ color: t.foreground, fontSize: 40, fontWeight: "700" }}>
+        <Text style={[styles.amount, { color: t.foreground }]}>
           {Number.isFinite(cents) ? `$${(cents / 100).toFixed(2)}` : amount}
         </Text>
       </View>
 
       {status === "processing" && (
-        <View style={{ alignItems: "center", gap: spacing.md }}>
+        <View style={styles.processing}>
           <ActivityIndicator size="large" color={t.foreground} />
           <Notice tone="info">Follow the prompts on the card reader…</Notice>
           <Button label="Cancel payment" variant="secondary" onPress={cancel} />
@@ -123,8 +123,8 @@ export default function PaymentSheet({
       )}
 
       {status === "success" && (
-        <View style={{ alignItems: "center", gap: spacing.sm }}>
-          <Text style={{ color: t.success, fontSize: 56 }}>✓</Text>
+        <View style={styles.success}>
+          <Text style={[styles.checkmark, { color: t.success }]}>✓</Text>
           <Notice tone="success">Payment approved</Notice>
         </View>
       )}
@@ -135,3 +135,12 @@ export default function PaymentSheet({
     </Sheet>
   );
 }
+
+const styles = StyleSheet.create({
+  summary: { alignItems: "center", gap: spacing.sm },
+  orderLabel: { fontSize: 14 },
+  amount: { fontSize: 40, fontWeight: "700" },
+  processing: { alignItems: "center", gap: spacing.md },
+  success: { alignItems: "center", gap: spacing.sm },
+  checkmark: { fontSize: 56 },
+});
