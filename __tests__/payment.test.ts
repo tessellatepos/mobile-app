@@ -4,6 +4,7 @@ import {
   cancelPayment,
   deauthorize,
   getAuthorizationState,
+  getAuthorizedLocation,
   hideMockReaderUI,
   showMockReaderUI,
   startPayment,
@@ -57,6 +58,10 @@ describe("runCardPayment", () => {
     (getAuthorizationState as jest.Mock).mockResolvedValue(
       AuthorizationState.NOT_AUTHORIZED,
     );
+    (getAuthorizedLocation as jest.Mock).mockResolvedValue({
+      id: "LOC_1",
+      currencyCode: "USD",
+    });
     (authorize as jest.Mock).mockResolvedValue(undefined);
     (deauthorize as jest.Mock).mockResolvedValue(undefined);
     (showMockReaderUI as jest.Mock).mockResolvedValue(undefined);
@@ -127,6 +132,67 @@ describe("runCardPayment", () => {
     expect(deauthorize).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    [{ id: "LOC_1", currencyCode: "CAD", name: "Store", mcc: "1234" }, "CAD"],
+    [{ id: "LOC_1", currency: "USD", name: "Store", mcc: "1234" }, "USD"],
+    [{ id: "LOC_1", currency: "CAD", currencyCode: "CAD" }, "CAD"],
+    [{ id: "LOC_1", currencyCode: "JPY" }, "JPY"],
+  ])("uses the authorized location %j", async (location, currencyCode) => {
+    mockTokenFetch();
+    (getAuthorizedLocation as jest.Mock).mockResolvedValue(location);
+    await runCardPayment(baseRequest);
+    expect(startPayment).toHaveBeenCalledWith(
+      expect.objectContaining({ amountMoney: { amount: 1599, currencyCode } }),
+      expect.anything(),
+    );
+  });
+
+  it.each([
+    [null, /location/i],
+    [{ id: "LOC_1" }, /currency/i],
+    [{ id: "LOC_1", currencyCode: "XYZ" }, /currency/i],
+    [{ id: "LOC_1", currencyCode: "CAD", currency: "USD" }, /currency/i],
+    [{ id: "OTHER", currencyCode: "CAD" }, /location/i],
+  ] as const)("refuses unsafe location %j", async (location, message) => {
+    mockTokenFetch();
+    (getAuthorizedLocation as jest.Mock).mockResolvedValue(location);
+    await expect(
+      runCardPayment({ ...baseRequest, mockReader: true }),
+    ).rejects.toThrow(message);
+    expect(startPayment).not.toHaveBeenCalled();
+    expect(showMockReaderUI).not.toHaveBeenCalled();
+    expect(deauthorize).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses missing ids even when both are absent", async () => {
+    mockTokenFetch({ body: { accessToken: "token" } });
+    (getAuthorizedLocation as jest.Mock).mockResolvedValue({
+      currencyCode: "CAD",
+    });
+    await expect(runCardPayment(baseRequest)).rejects.toThrow(/location/i);
+    expect(startPayment).not.toHaveBeenCalled();
+    expect(deauthorize).toHaveBeenCalledTimes(1);
+  });
+
+  it("cancels during location lookup before showing the reader", async () => {
+    mockTokenFetch();
+    const controller = new AbortController();
+    (getAuthorizedLocation as jest.Mock).mockImplementationOnce(async () => {
+      controller.abort();
+      return { id: "LOC_1", currencyCode: "CAD" };
+    });
+    await expect(
+      runCardPayment({
+        ...baseRequest,
+        mockReader: true,
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow(/canceled/);
+    expect(showMockReaderUI).not.toHaveBeenCalled();
+    expect(startPayment).not.toHaveBeenCalled();
+    expect(deauthorize).toHaveBeenCalledTimes(1);
+  });
+
   it("deauthorizes a stale SDK session before authorizing", async () => {
     mockTokenFetch();
     (getAuthorizationState as jest.Mock).mockResolvedValue(
@@ -153,7 +219,7 @@ describe("runCardPayment", () => {
     mockTokenFetch({
       body: {
         accessToken: "sq-prod-token",
-        locationId: "LOC_PROD",
+        locationId: "LOC_1",
         expiresAt: null,
         environment: "production",
       },
@@ -279,6 +345,7 @@ describe("cancel during setup", () => {
       resume();
       await expect(payment).rejects.toThrow(/canceled/);
       expect(startPayment).not.toHaveBeenCalled();
+      expect(getAuthorizedLocation).not.toHaveBeenCalled();
       if (step === "token") expect(authorize).not.toHaveBeenCalled();
       else expect(deauthorize).toHaveBeenCalled();
     },

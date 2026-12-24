@@ -30,11 +30,12 @@ jest.mock("react-native-permissions", () => ({
 }));
 jest.mock("mobile-payments-sdk-react-native", () => ({
   AuthorizationState: { AUTHORIZED: 1, NOT_AUTHORIZED: 0 },
-  CurrencyCode: { USD: "USD", CAD: "CAD" },
+  CurrencyCode: { USD: "USD", CAD: "CAD", JPY: "JPY" },
   ProcessingMode: { ONLINE_ONLY: 0, AUTO_DETECT: 1 },
   PromptMode: { DEFAULT: 0 },
   AdditionalPaymentMethodType: { KEYED: 0 },
   getAuthorizationState: jest.fn(),
+  getAuthorizedLocation: jest.fn(),
   authorize: jest.fn(),
   deauthorize: jest.fn(),
   observeAuthChanges: jest.fn(),
