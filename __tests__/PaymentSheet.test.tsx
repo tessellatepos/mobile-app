@@ -1,3 +1,4 @@
+import { transcript } from "../readerTranscript";
 import React from "react";
 import ReactTestRenderer, { act } from "react-test-renderer";
 import { SafeAreaProvider } from "react-native-safe-area-context";
@@ -62,6 +63,7 @@ describe("PaymentSheet", () => {
       deviceId: "dev-1",
       deviceToken: "tok-1",
       mockReader: true,
+      signal: expect.anything(),
     });
     expect(onResult).toHaveBeenCalledWith({
       type: "PAYMENT_RESULT",
@@ -76,89 +78,97 @@ describe("PaymentSheet", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("posts PAYMENT_FAILED on error and allows retrying", async () => {
-    (paymentLib.runCardPayment as jest.Mock)
-      .mockRejectedValueOnce(new Error("Card declined"))
-      .mockResolvedValueOnce("sq-pay-retry");
-    const onResult = jest.fn();
-    const onClose = jest.fn();
-
+  async function mount({ orderId, amount } = transcript.start) {
+    const onResult = jest.fn(),
+      onClose = jest.fn();
     let tree!: ReactTestRenderer.ReactTestRenderer;
     await act(async () => {
       tree = ReactTestRenderer.create(
         <SafeAreaProvider initialMetrics={initialMetrics}>
           <PaymentSheet
-            orderId="ord-2"
-            amount="500"
+            orderId={orderId}
+            amount={amount}
             onResult={onResult}
             onClose={onClose}
           />
         </SafeAreaProvider>,
       );
-      await Promise.resolve();
     });
+    const button = (label: string) =>
+      tree.root.findAllByType(Button).find((b) => b.props.label === label);
+    return {
+      button,
+      onResult,
+      onClose,
+      cancel: () =>
+        act(async () => {
+          button("Cancel payment")!.props.onPress();
+        }),
+    };
+  }
 
-    expect(onResult).toHaveBeenCalledWith({
-      type: "PAYMENT_FAILED",
-      orderId: "ord-2",
-      reason: "Card declined",
-    });
-
-    const retryButton = tree.root
-      .findAllByType(Button)
-      .find((b) => b.props.label === "Try again");
-    expect(retryButton).toBeDefined();
-
+  it("ends on decline and approves only on a fresh start from the till", async () => {
+    jest
+      .mocked(paymentLib.runCardPayment)
+      .mockRejectedValueOnce(new Error(transcript.decline.reason))
+      .mockResolvedValueOnce(transcript.approval.paymentId);
+    const first = await mount();
+    expect(first.onResult.mock.calls).toEqual([[transcript.decline]]);
+    expect(first.button("Try again")).toBeUndefined();
+    expect(first.onClose).toHaveBeenCalledTimes(1);
+    const retry = await mount(transcript.retry);
+    expect(retry.onResult.mock.calls).toEqual([[transcript.approval]]);
     await act(async () => {
-      retryButton!.props.onPress();
-      await Promise.resolve();
+      jest.advanceTimersByTime(1200);
     });
-
-    expect(onResult).toHaveBeenCalledWith({
-      type: "PAYMENT_RESULT",
-      orderId: "ord-2",
-      paymentId: "sq-pay-retry",
-    });
+    expect(retry.onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("cancels an in-flight payment and posts PAYMENT_FAILED", async () => {
-    (paymentLib.runCardPayment as jest.Mock).mockImplementation(
-      () => new Promise(() => {}),
-    );
-    const onResult = jest.fn();
-    const onClose = jest.fn();
-
-    let tree!: ReactTestRenderer.ReactTestRenderer;
-    await act(async () => {
-      tree = ReactTestRenderer.create(
-        <SafeAreaProvider initialMetrics={initialMetrics}>
-          <PaymentSheet
-            orderId="ord-3"
-            amount="999"
-            onResult={onResult}
-            onClose={onClose}
-          />
-        </SafeAreaProvider>,
+  it.each(["approval", "decline", "cancel rejected", "timeout"])(
+    "waits for the reader after cancel: %s",
+    async (scenario) => {
+      let finish!: (id: string) => void, decline!: (error: Error) => void;
+      jest.mocked(paymentLib.runCardPayment).mockImplementationOnce(
+        () =>
+          new Promise((resolve, reject) => {
+            finish = resolve;
+            decline = reject;
+          }),
       );
-      await Promise.resolve();
-    });
-
-    const cancelButton = tree.root
-      .findAllByType(Button)
-      .find((b) => b.props.label === "Cancel payment");
-    expect(cancelButton).toBeDefined();
-
-    await act(async () => {
-      cancelButton!.props.onPress();
-      await Promise.resolve();
-    });
-
-    expect(paymentLib.cancelReaderPayment).toHaveBeenCalledTimes(1);
-    expect(onResult).toHaveBeenCalledWith({
-      type: "PAYMENT_FAILED",
-      orderId: "ord-3",
-      reason: "Payment canceled by user.",
-    });
-    expect(onClose).toHaveBeenCalledTimes(1);
-  });
+      if (scenario === "cancel rejected")
+        jest
+          .mocked(paymentLib.cancelReaderPayment)
+          .mockRejectedValueOnce(new Error("too late"));
+      const { cancel, onResult, onClose } = await mount();
+      await cancel();
+      expect(paymentLib.cancelReaderPayment).toHaveBeenCalledTimes(1);
+      expect(onResult).not.toHaveBeenCalled();
+      expect(onClose).not.toHaveBeenCalled();
+      if (scenario === "timeout") {
+        await act(async () => {
+          jest.advanceTimersByTime(15000);
+        });
+        expect(onResult).toHaveBeenCalledWith(
+          expect.objectContaining({
+            unknown: true,
+            reason: expect.stringMatching(/check/i),
+          }),
+        );
+        expect(onClose).toHaveBeenCalledTimes(1);
+      }
+      await act(async () => {
+        if (scenario === "decline")
+          decline(new Error(transcript.decline.reason));
+        else finish(transcript.approval.paymentId);
+      });
+      await act(async () => {
+        jest.runOnlyPendingTimers();
+      });
+      expect(onResult).toHaveBeenLastCalledWith(
+        scenario === "decline" ? transcript.decline : transcript.approval,
+      );
+      expect(onResult).toHaveBeenCalledTimes(scenario === "timeout" ? 2 : 1);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    },
+  );
 });

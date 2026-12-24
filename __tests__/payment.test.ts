@@ -239,3 +239,48 @@ describe("cancelReaderPayment", () => {
     await expect(cancelReaderPayment()).resolves.toBeUndefined();
   });
 });
+describe("cancel during setup", () => {
+  const original = globalThis.fetch;
+  afterEach(() => {
+    globalThis.fetch = original;
+  });
+  it.each(["token", "authorization"])(
+    "never starts the reader during %s",
+    async (step) => {
+      jest.clearAllMocks();
+      mockTokenFetch();
+      const token = globalThis.fetch;
+      let resume!: () => void;
+      const gate = new Promise<void>((resolve) => {
+        resume = resolve;
+      });
+      let ready!: () => void;
+      const pending = new Promise<void>((resolve) => {
+        ready = resolve;
+      });
+      if (step === "token")
+        globalThis.fetch = jest.fn(async () => {
+          ready();
+          await gate;
+          return token("url");
+        }) as typeof fetch;
+      else
+        (authorize as jest.Mock).mockImplementationOnce(() => {
+          ready();
+          return gate;
+        });
+      const controller = new AbortController();
+      const payment = runCardPayment({
+        ...baseRequest,
+        signal: controller.signal,
+      });
+      await pending;
+      controller.abort();
+      resume();
+      await expect(payment).rejects.toThrow(/canceled/);
+      expect(startPayment).not.toHaveBeenCalled();
+      if (step === "token") expect(authorize).not.toHaveBeenCalled();
+      else expect(deauthorize).toHaveBeenCalled();
+    },
+  );
+});
