@@ -24,7 +24,7 @@ const SUCCESS_LINGER_MS = 1200;
 /**
  * Card payment over the till. Starts as soon as it opens (the customer has
  * already chosen to pay in the storefront), reports the outcome to the
- * storefront, and closes itself after an approval.
+ * storefront, and closes after the reader settles or the cancel wait expires.
  */
 export default function PaymentSheet({
   orderId,
@@ -51,7 +51,7 @@ export default function PaymentSheet({
   useEffect(() => {
     if (phase.current !== "idle") return;
     phase.current = "processing";
-    void runCardPayment({
+    runCardPayment({
       orderId,
       amountCents: cents,
       backendUrl,
@@ -73,7 +73,11 @@ export default function PaymentSheet({
       (err: unknown) => {
         if (phase.current === "closed") return;
         const reason =
-          err instanceof Error ? err.message : "Payment failed on the reader.";
+          err instanceof Error && err.name === "AbortError"
+            ? "Payment canceled by user."
+            : err instanceof Error
+              ? err.message
+              : "Payment failed on the reader.";
         onResult({ type: "PAYMENT_FAILED", orderId, reason });
         transition("closed");
       },
@@ -94,7 +98,7 @@ export default function PaymentSheet({
       });
       transition("closed");
     }, CANCEL_WAIT_MS);
-    void cancelReaderPayment().catch((err) =>
+    cancelReaderPayment().catch((err) =>
       console.error("Cancel request failed", err),
     );
   }

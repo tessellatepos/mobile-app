@@ -124,6 +124,32 @@ describe("PaymentSheet", () => {
     expect(retry.onClose).toHaveBeenCalledTimes(1);
   });
 
+  it("aborts setup and closes once when token fetch is canceled", async () => {
+    jest.mocked(paymentLib.runCardPayment).mockImplementationOnce(
+      ({ signal }) =>
+        new Promise((_, reject) => {
+          signal!.addEventListener("abort", () =>
+            reject(Object.assign(new Error("Aborted"), { name: "AbortError" })),
+          );
+        }),
+    );
+    const { cancel, onResult, onClose } = await mount();
+    await cancel();
+    await act(async () => {
+      jest.runOnlyPendingTimers();
+    });
+    expect(onResult.mock.calls).toEqual([
+      [
+        {
+          type: "PAYMENT_FAILED",
+          orderId: transcript.start.orderId,
+          reason: "Payment canceled by user.",
+        },
+      ],
+    ]);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["approval", "decline", "cancel rejected", "timeout"])(
     "waits for the reader after cancel: %s",
     async (scenario) => {
