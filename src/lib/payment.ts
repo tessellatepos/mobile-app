@@ -88,6 +88,20 @@ function locationCurrency(
   return currency;
 }
 
+let attemptCounter = 0;
+
+/**
+ * Square refuses a reused attempt id with USAGE_ERROR before the reader
+ * prompt, so every startPayment call gets a new one. The counter keeps two
+ * calls in the same millisecond apart; time and random keep a restarted app
+ * from repeating an id.
+ */
+function newPaymentAttemptId(): string {
+  attemptCounter += 1;
+  const random = Math.random().toString(36).slice(2, 10);
+  return `${Date.now().toString(36)}-${attemptCounter.toString(36)}-${random}`;
+}
+
 /** Runs one card payment on the reader and resolves with the Square payment id. */
 export async function runCardPayment(req: PaymentRequest): Promise<string> {
   if (!Number.isInteger(req.amountCents) || req.amountCents <= 0) {
@@ -136,8 +150,11 @@ export async function runCardPayment(req: PaymentRequest): Promise<string> {
         },
         processingMode: ProcessingMode.ONLINE_ONLY,
         locationId: token.locationId,
-        idempotencyKey: `${req.orderId}-${Date.now()}`,
+        paymentAttemptId: newPaymentAttemptId(),
         note: `Tessellate POS — Order ${req.orderId}`,
+        // orderId attaches the charge to Square's order, which the backend
+        // checks when it confirms the payment; referenceId is only a label.
+        orderId: req.orderId,
         referenceId: req.orderId,
       },
       {

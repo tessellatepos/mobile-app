@@ -14,6 +14,7 @@ import {
   runCardPayment,
   type PaymentRequest,
 } from "../src/lib/payment.ts";
+import { createNativeStartPayment } from "../nativeStartPayment.js";
 
 const baseRequest: PaymentRequest = {
   orderId: "ord-100",
@@ -66,7 +67,7 @@ describe("runCardPayment", () => {
     (deauthorize as jest.Mock).mockResolvedValue(undefined);
     (showMockReaderUI as jest.Mock).mockResolvedValue(undefined);
     (hideMockReaderUI as jest.Mock).mockResolvedValue(undefined);
-    (startPayment as jest.Mock).mockResolvedValue({ id: "pay-abc" });
+    (startPayment as jest.Mock).mockImplementation(createNativeStartPayment());
   });
 
   afterEach(() => {
@@ -122,13 +123,54 @@ describe("runCardPayment", () => {
       expect.objectContaining({
         amountMoney: { amount: 1599, currencyCode: "USD" },
         locationId: "LOC_1",
+        orderId: "ord-100",
         referenceId: "ord-100",
+        paymentAttemptId: expect.any(String),
       }),
       expect.objectContaining({
         additionalMethods: [0],
       }),
     );
     expect(hideMockReaderUI).not.toHaveBeenCalled();
+    expect(deauthorize).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends the attempt id and order id the native bridges need", async () => {
+    mockTokenFetch();
+    await runCardPayment(baseRequest);
+    const params = (startPayment as jest.Mock).mock.calls[0][0];
+    expect(params.paymentAttemptId).toEqual(expect.any(String));
+    expect(params.paymentAttemptId).not.toBe("");
+    expect(params.orderId).toBe("ord-100");
+    expect(params).not.toHaveProperty("idempotencyKey");
+  });
+
+  it("uses a new attempt id for every payment, even in the same millisecond", async () => {
+    mockTokenFetch();
+    const now = jest.spyOn(Date, "now").mockReturnValue(1_800_000_000_000);
+    try {
+      // The mock refuses a reused id, so a repeat would reject here.
+      await runCardPayment(baseRequest);
+      await runCardPayment(baseRequest);
+    } finally {
+      now.mockRestore();
+    }
+    const [first, second] = (startPayment as jest.Mock).mock.calls.map(
+      ([params]) => params.paymentAttemptId,
+    );
+    expect(first).not.toBe(second);
+  });
+
+  it("surfaces a refused startPayment as an ordinary failure", async () => {
+    mockTokenFetch();
+    (startPayment as jest.Mock).mockRejectedValue(
+      Object.assign(new Error("Attempt id already used"), {
+        code: "USAGE_ERROR",
+      }),
+    );
+    await expect(runCardPayment(baseRequest)).rejects.toThrow(
+      "Attempt id already used",
+    );
     expect(deauthorize).toHaveBeenCalledTimes(1);
   });
 
@@ -350,4 +392,28 @@ describe("cancel during setup", () => {
       else expect(deauthorize).toHaveBeenCalled();
     },
   );
+});
+
+describe("native startPayment stand-in", () => {
+  const amountMoney = { amount: 100, currencyCode: "USD" };
+
+  it.each([[undefined], [""], [7]])(
+    "refuses paymentAttemptId %p",
+    async (paymentAttemptId) => {
+      await expect(
+        createNativeStartPayment()({ amountMoney, paymentAttemptId }),
+      ).rejects.toMatchObject({ code: "USAGE_ERROR" });
+    },
+  );
+
+  it("refuses a reused paymentAttemptId and accepts a new one", async () => {
+    const start = createNativeStartPayment();
+    await start({ amountMoney, paymentAttemptId: "a" });
+    await expect(
+      start({ amountMoney, paymentAttemptId: "a" }),
+    ).rejects.toMatchObject({ code: "USAGE_ERROR" });
+    await expect(
+      start({ amountMoney, paymentAttemptId: "b" }),
+    ).resolves.toEqual({ id: "pay-abc" });
+  });
 });

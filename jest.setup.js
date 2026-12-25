@@ -41,7 +41,9 @@ jest.mock("mobile-payments-sdk-react-native", () => ({
   observeAuthChanges: jest.fn(),
   hideMockReaderUI: jest.fn(),
   showMockReaderUI: jest.fn(),
-  startPayment: jest.fn(),
+  startPayment: jest.fn(
+    require("./nativeStartPayment").createNativeStartPayment(),
+  ),
   cancelPayment: jest.fn(),
 }));
 jest.mock("@react-native-async-storage/async-storage", () => {
