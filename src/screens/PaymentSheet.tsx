@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Text, View } from "react-native";
 import Sheet from "../ui/Sheet.tsx";
 import Button from "../ui/Button.tsx";
@@ -8,7 +8,7 @@ import { useAppStore } from "../store/useAppStore.ts";
 import { cancelReaderPayment, runCardPayment } from "../lib/payment.ts";
 import type { PaymentResultMessage } from "../lib/bridge.ts";
 
-type Status = "processing" | "success" | "error";
+type Status = "processing" | "canceling" | "success" | "closed";
 
 type Props = {
   orderId: string;
@@ -18,12 +18,13 @@ type Props = {
   onClose: () => void;
 };
 
+const CANCEL_WAIT_MS = 15000;
 const SUCCESS_LINGER_MS = 1200;
 
 /**
  * Card payment over the till. Starts as soon as it opens (the customer has
  * already chosen to pay in the storefront), reports the outcome to the
- * storefront, and closes itself after an approval.
+ * storefront, and closes after the reader settles or the cancel wait expires.
  */
 export default function PaymentSheet({
   orderId,
@@ -35,76 +36,75 @@ export default function PaymentSheet({
   const { backendUrl, deviceId, deviceToken, mockReaderEnabled } =
     useAppStore();
   const [status, setStatus] = useState<Status>("processing");
-  const [errorMessage, setErrorMessage] = useState("");
-  const running = useRef(false);
-  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const phase = useRef<Status | "idle">("idle");
+  const controller = useRef(new AbortController());
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const cents = parseInt(amount, 10);
 
-  const start = useCallback(async () => {
-    if (running.current) return;
-    running.current = true;
-    setStatus("processing");
-    setErrorMessage("");
-    try {
-      const paymentId = await runCardPayment({
-        orderId,
-        amountCents: cents,
-        backendUrl,
-        deviceId,
-        deviceToken,
-        mockReader: mockReaderEnabled,
-      });
-      setStatus("success");
-      onResult({ type: "PAYMENT_RESULT", orderId, paymentId });
-      closeTimer.current = setTimeout(onClose, SUCCESS_LINGER_MS);
-    } catch (err) {
-      console.error("Payment failed", err);
-      const reason =
-        err instanceof Error ? err.message : "Payment failed on the reader.";
-      setErrorMessage(reason);
-      setStatus("error");
-      onResult({ type: "PAYMENT_FAILED", orderId, reason });
-    } finally {
-      running.current = false;
-    }
-  }, [
-    orderId,
-    cents,
-    backendUrl,
-    deviceId,
-    deviceToken,
-    mockReaderEnabled,
-    onResult,
-    onClose,
-  ]);
+  function transition(next: Status) {
+    if (timer.current) clearTimeout(timer.current);
+    phase.current = next;
+    setStatus(next);
+    if (next === "closed") onClose();
+  }
 
   useEffect(() => {
-    void start();
-    return () => {
-      if (closeTimer.current) clearTimeout(closeTimer.current);
-    };
-    // Once per mounted payment; retries go through the button.
+    if (phase.current !== "idle") return;
+    phase.current = "processing";
+    runCardPayment({
+      orderId,
+      amountCents: cents,
+      backendUrl,
+      deviceId,
+      deviceToken,
+      mockReader: mockReaderEnabled,
+      signal: controller.current.signal,
+    }).then(
+      (paymentId) => {
+        // Even after timeout the old WebView needs the id to reconcile the sale.
+        onResult({ type: "PAYMENT_RESULT", orderId, paymentId });
+        if (phase.current === "closed") return;
+        transition("success");
+        timer.current = setTimeout(
+          () => transition("closed"),
+          SUCCESS_LINGER_MS,
+        );
+      },
+      (err: unknown) => {
+        if (phase.current === "closed") return;
+        const reason =
+          err instanceof Error && err.name === "AbortError"
+            ? "Payment canceled by user."
+            : err instanceof Error
+              ? err.message
+              : "Payment failed on the reader.";
+        onResult({ type: "PAYMENT_FAILED", orderId, reason });
+        transition("closed");
+      },
+    );
+    // Each mount owns exactly one request, including during effect replay.
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const cancel = async () => {
-    if (status === "processing") {
-      await cancelReaderPayment();
+  function cancel() {
+    if (phase.current !== "processing") return;
+    transition("canceling");
+    controller.current.abort();
+    timer.current = setTimeout(() => {
       onResult({
         type: "PAYMENT_FAILED",
         orderId,
-        reason: "Payment canceled by user.",
+        unknown: true,
+        reason: "Payment status unknown. Check Square before charging again.",
       });
-    }
-    onClose();
-  };
+      transition("closed");
+    }, CANCEL_WAIT_MS);
+    cancelReaderPayment().catch((err) =>
+      console.error("Cancel request failed", err),
+    );
+  }
 
   return (
-    <Sheet
-      visible
-      title="Card payment"
-      onClose={() => void cancel()}
-      dismissible={status !== "processing"}
-    >
+    <Sheet visible title="Card payment" onClose={cancel} dismissible={false}>
       <View style={{ alignItems: "center", gap: spacing.sm }}>
         <Text style={{ color: t.mutedForeground, fontSize: 14 }}>
           Order {orderId}
@@ -118,11 +118,7 @@ export default function PaymentSheet({
         <View style={{ alignItems: "center", gap: spacing.md }}>
           <ActivityIndicator size="large" color={t.foreground} />
           <Notice tone="info">Follow the prompts on the card reader…</Notice>
-          <Button
-            label="Cancel payment"
-            variant="secondary"
-            onPress={() => void cancel()}
-          />
+          <Button label="Cancel payment" variant="secondary" onPress={cancel} />
         </View>
       )}
 
@@ -133,12 +129,8 @@ export default function PaymentSheet({
         </View>
       )}
 
-      {status === "error" && (
-        <View style={{ gap: spacing.md }}>
-          <Notice tone="error">{errorMessage}</Notice>
-          <Button label="Try again" onPress={() => void start()} />
-          <Button label="Back to till" variant="ghost" onPress={onClose} />
-        </View>
+      {status === "canceling" && (
+        <Notice tone="info">Cancel requested. Waiting for the reader…</Notice>
       )}
     </Sheet>
   );

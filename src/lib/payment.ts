@@ -27,6 +27,7 @@ export type PaymentRequest = {
   deviceId?: string;
   deviceToken?: string;
   mockReader: boolean;
+  signal?: AbortSignal;
 };
 
 /**
@@ -45,6 +46,7 @@ async function fetchMobileToken(
   const response = await fetch(
     `${backendUrl}/api/v1/square/oauth/mobile-token`,
     {
+      ...(req.signal && { signal: req.signal }),
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -69,18 +71,24 @@ export async function runCardPayment(req: PaymentRequest): Promise<string> {
     throw new Error(`Invalid amount: ${req.amountCents}`);
   }
 
+  function checkCanceled() {
+    if (req.signal?.aborted) throw new Error("Payment canceled by user.");
+  }
   let authorized = false;
   let mockReaderShown = false;
   try {
     const token = await fetchMobileToken(req);
+    checkCanceled();
 
     // A previous run may have left the SDK authorized; it rejects authorize()
     // while a session is live.
     if ((await getAuthorizationState()) === AuthorizationState.AUTHORIZED) {
       await deauthorize();
     }
+    checkCanceled();
     await authorize(token.accessToken, token.locationId);
     authorized = true;
+    checkCanceled();
 
     // The mock reader is sandbox-only; opening it in production makes the
     // SDK throw.
@@ -91,6 +99,8 @@ export async function runCardPayment(req: PaymentRequest): Promise<string> {
       mockReaderShown = true;
     }
 
+    // After this boundary only the reader can decide whether a charge went through.
+    checkCanceled();
     const payment = await startPayment(
       {
         amountMoney: {

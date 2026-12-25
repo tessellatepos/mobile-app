@@ -11,7 +11,12 @@ export type StorefrontMessage = {
 
 export type PaymentResultMessage =
   | { type: "PAYMENT_RESULT"; orderId: string; paymentId: string }
-  | { type: "PAYMENT_FAILED"; orderId: string; reason: string };
+  | {
+      type: "PAYMENT_FAILED";
+      orderId: string;
+      reason: string;
+      unknown?: boolean;
+    };
 
 /** Returns the message if it's one the app understands, otherwise null. */
 export function parseStorefrontMessage(raw: string): StorefrontMessage | null {
