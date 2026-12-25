@@ -6,6 +6,7 @@ import {
   CurrencyCode,
   deauthorize,
   getAuthorizationState,
+  getAuthorizedLocation,
   hideMockReaderUI,
   ProcessingMode,
   PromptMode,
@@ -65,6 +66,28 @@ async function fetchMobileToken(
   return (await response.json()) as MobileTokenResponse;
 }
 
+// The SDK declares currencyCode (Android), but iOS sends currency.
+// Both native implementations can also resolve with no location.
+function locationCurrency(
+  location: { id: unknown; currencyCode?: unknown; currency?: unknown } | null,
+  locationId: string,
+): CurrencyCode {
+  if (!locationId || location?.id !== locationId) {
+    throw new Error(
+      "Could not verify the Square location. Check the reader pairing.",
+    );
+  }
+  const code =
+    "currencyCode" in location ? location.currencyCode : location.currency;
+  const currency = Object.values(CurrencyCode).find((value) => value === code);
+  if (!currency || ("currency" in location && location.currency !== currency)) {
+    throw new Error(
+      "Could not verify the Square location’s currency. Check the location settings.",
+    );
+  }
+  return currency;
+}
+
 /** Runs one card payment on the reader and resolves with the Square payment id. */
 export async function runCardPayment(req: PaymentRequest): Promise<string> {
   if (!Number.isInteger(req.amountCents) || req.amountCents <= 0) {
@@ -90,6 +113,10 @@ export async function runCardPayment(req: PaymentRequest): Promise<string> {
     authorized = true;
     checkCanceled();
 
+    const location = await getAuthorizedLocation();
+    checkCanceled();
+    const currencyCode = locationCurrency(location, token.locationId);
+
     // The mock reader is sandbox-only; opening it in production makes the
     // SDK throw.
     if (req.mockReader && token.environment === "sandbox") {
@@ -105,7 +132,7 @@ export async function runCardPayment(req: PaymentRequest): Promise<string> {
       {
         amountMoney: {
           amount: req.amountCents,
-          currencyCode: CurrencyCode.USD,
+          currencyCode,
         },
         processingMode: ProcessingMode.ONLINE_ONLY,
         locationId: token.locationId,
