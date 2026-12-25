@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AppState, Text } from "react-native";
+import { AppState, StyleSheet, Text } from "react-native";
 import { Row } from "../ui/Layout.tsx";
 import Button from "../ui/Button.tsx";
 import { useTheme } from "../theme.ts";
@@ -49,7 +49,9 @@ export default function PermissionRows({
   useEffect(() => {
     void refresh();
     const sub = AppState.addEventListener("change", (s) => {
-      if (s === "active") void refresh();
+      if (s === "active") {
+        void refresh();
+      }
     });
     return () => sub.remove();
   }, [refresh]);
@@ -64,14 +66,16 @@ export default function PermissionRows({
           last={i === kinds.length - 1}
           trailing={
             state?.[kind] ? (
-              <Text style={{ color: t.success, fontWeight: "600" }}>
+              <Text style={[styles.allowed, { color: t.success }]}>
                 Allowed
               </Text>
             ) : (
               <Button
                 label="Allow"
                 variant="secondary"
-                onPress={() => void requestPermissionKind(kind).then(refresh)}
+                onPress={() => {
+                  void requestPermissionKind(kind).then(refresh);
+                }}
               />
             )
           }
@@ -80,3 +84,7 @@ export default function PermissionRows({
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  allowed: { fontWeight: "600" },
+});

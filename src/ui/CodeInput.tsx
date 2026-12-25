@@ -1,5 +1,5 @@
 import { useRef, type ComponentRef } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { radius, useTheme } from "../theme.ts";
 
 type Props = {
@@ -42,27 +42,26 @@ export default function CodeInput({
         autoCorrect={false}
         autoFocus={autoFocus}
         maxLength={length}
-        style={{ position: "absolute", opacity: 0, height: 1, width: 1 }}
+        style={styles.hiddenInput}
       />
-      <View style={{ flexDirection: "row", justifyContent: "center", gap: 8 }}>
+      <View style={styles.slots}>
         {Array.from({ length }, (_, i) => {
           const char = value[i];
           const active = i === Math.min(value.length, length - 1);
           return (
             <View
               key={i}
-              style={{
-                width: numeric ? 48 : 36,
-                height: 56,
-                borderRadius: radius,
-                borderWidth: active ? 2 : 1,
-                borderColor: active ? t.primary : t.border,
-                backgroundColor: t.muted,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
+              style={[
+                styles.slot,
+                numeric ? styles.slotNumeric : styles.slotAlphanumeric,
+                active ? styles.slotActive : styles.slotInactive,
+                {
+                  borderColor: active ? t.primary : t.border,
+                  backgroundColor: t.muted,
+                },
+              ]}
             >
-              <Text style={{ color: t.foreground, fontSize: 24 }}>
+              <Text style={[styles.slotText, { color: t.foreground }]}>
                 {char ? (secure ? "•" : char) : ""}
               </Text>
             </View>
@@ -72,3 +71,19 @@ export default function CodeInput({
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  hiddenInput: { position: "absolute", opacity: 0, height: 1, width: 1 },
+  slots: { flexDirection: "row", justifyContent: "center", gap: 8 },
+  slot: {
+    height: 56,
+    borderRadius: radius,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  slotNumeric: { width: 48 },
+  slotAlphanumeric: { width: 36 },
+  slotActive: { borderWidth: 2 },
+  slotInactive: { borderWidth: 1 },
+  slotText: { fontSize: 24 },
+});

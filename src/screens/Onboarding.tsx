@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ScrollView, Text, TextInput, View } from "react-native";
+import { ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Button from "../ui/Button.tsx";
 import CodeInput from "../ui/CodeInput.tsx";
@@ -69,7 +69,7 @@ export default function Onboarding() {
 
   return (
     <ScrollView
-      style={{ flex: 1, backgroundColor: t.background }}
+      style={[styles.scroll, { backgroundColor: t.background }]}
       contentContainerStyle={{
         padding: spacing.lg,
         paddingTop: insets.top + spacing.xl,
@@ -79,16 +79,16 @@ export default function Onboarding() {
       keyboardShouldPersistTaps="handled"
     >
       <View style={{ gap: spacing.sm }}>
-        <Text style={{ color: t.mutedForeground, fontSize: 13 }}>
+        <Text style={[styles.step, { color: t.mutedForeground }]}>
           Step {step} of 3
         </Text>
         <Text
           accessibilityRole="header"
-          style={{ color: t.foreground, fontSize: 28, fontWeight: "700" }}
+          style={[styles.heading, { color: t.foreground }]}
         >
           {heading}
         </Text>
-        <Text style={{ color: t.mutedForeground, fontSize: 16 }}>{body}</Text>
+        <Text style={[styles.body, { color: t.mutedForeground }]}>{body}</Text>
       </View>
 
       {step === 1 && (
@@ -101,21 +101,22 @@ export default function Onboarding() {
             keyboardType="url"
             placeholder="https://backend.local"
             placeholderTextColor={t.mutedForeground}
-            style={{
-              color: t.foreground,
-              borderWidth: 1,
-              borderColor: t.border,
-              borderRadius: radius,
-              padding: spacing.md,
-              fontSize: 16,
-            }}
+            style={[
+              styles.input,
+              {
+                color: t.foreground,
+                borderColor: t.border,
+              },
+            ]}
           />
           {error ? <Notice tone="error">{error}</Notice> : null}
           <Button
             label="Connect"
             loading={busy}
             disabled={!url.trim()}
-            onPress={() => void connect()}
+            onPress={() => {
+              void connect();
+            }}
           />
         </>
       )}
@@ -128,7 +129,9 @@ export default function Onboarding() {
             label="Pair device"
             loading={busy}
             disabled={code.length < CODE_LENGTH}
-            onPress={() => void pair()}
+            onPress={() => {
+              void pair();
+            }}
           />
         </>
       )}
@@ -144,3 +147,16 @@ export default function Onboarding() {
     </ScrollView>
   );
 }
+
+const styles = StyleSheet.create({
+  scroll: { flex: 1 },
+  step: { fontSize: 13 },
+  heading: { fontSize: 28, fontWeight: "700" },
+  body: { fontSize: 16 },
+  input: {
+    borderWidth: 1,
+    borderRadius: radius,
+    padding: spacing.md,
+    fontSize: 16,
+  },
+});

@@ -48,8 +48,12 @@ jest.mock("@react-native-async-storage/async-storage", () => {
   const store = new Map();
   const storage = {
     getItem: jest.fn(async (k) => store.get(k) ?? null),
-    setItem: jest.fn(async (k, v) => void store.set(k, v)),
-    removeItem: jest.fn(async (k) => void store.delete(k)),
+    setItem: jest.fn(async (k, v) => {
+      void store.set(k, v);
+    }),
+    removeItem: jest.fn(async (k) => {
+      void store.delete(k);
+    }),
     clear: jest.fn(async () => store.clear()),
   };
   return { __esModule: true, default: storage, ...storage };

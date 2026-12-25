@@ -13,6 +13,12 @@ for (const config of reactNative) {
 module.exports = defineConfig([
     globalIgnores(["node_modules", "android", "ios", "vendor", ".bundle"]),
     ...reactNative,
-    { rules: flowRulesOff },
+    {
+        rules: {
+            ...flowRulesOff,
+            "no-void": ["error", { allowAsStatement: true }],
+            "react-native/no-inline-styles": "error",
+        },
+    },
     { files: ["jest.setup.js"], languageOptions: { globals: { jest: "readonly" } } },
 ]);

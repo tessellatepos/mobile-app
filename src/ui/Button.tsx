@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, Text } from "react-native";
+import { ActivityIndicator, Pressable, StyleSheet, Text } from "react-native";
 import { radius, useTheme } from "../theme.ts";
 
 type Props = {
@@ -46,10 +46,12 @@ export default function Button({
       {loading ? (
         <ActivityIndicator color={palette.fg} />
       ) : (
-        <Text style={{ color: palette.fg, fontSize: 16, fontWeight: "600" }}>
-          {label}
-        </Text>
+        <Text style={[styles.label, { color: palette.fg }]}>{label}</Text>
       )}
     </Pressable>
   );
 }
+
+const styles = StyleSheet.create({
+  label: { fontSize: 16, fontWeight: "600" },
+});

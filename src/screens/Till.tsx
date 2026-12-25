@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Platform, Pressable, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import WebView, { type WebViewMessageEvent } from "react-native-webview";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "../theme.ts";
@@ -78,17 +78,19 @@ export default function Till() {
 
   return (
     <View
-      style={{
-        flex: 1,
-        backgroundColor: t.background,
-        paddingTop: insets.top,
-        paddingBottom: insets.bottom,
-      }}
+      style={[
+        styles.container,
+        {
+          backgroundColor: t.background,
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+        },
+      ]}
     >
       <WebView
         ref={webViewRef}
         source={{ uri: `${baseUrl}/storefront/${deviceId}` }}
-        style={{ flex: 1, backgroundColor: t.background }}
+        style={[styles.webView, { backgroundColor: t.background }]}
         injectedJavaScriptBeforeContentLoaded={injectedAuth}
         onMessage={onMessage}
         onLoadStart={() => setLoadError(null)}
@@ -99,30 +101,17 @@ export default function Till() {
       />
 
       {loadError && (
-        <View
-          style={{
-            position: "absolute",
-            top: 0,
-            right: 0,
-            bottom: 0,
-            left: 0,
-            backgroundColor: t.background,
-            alignItems: "center",
-            justifyContent: "center",
-            padding: 32,
-            gap: 12,
-          }}
-        >
-          <Text style={{ color: t.foreground, fontSize: 20, fontWeight: "600" }}>
+        <View style={[styles.errorOverlay, { backgroundColor: t.background }]}>
+          <Text style={[styles.errorTitle, { color: t.foreground }]}>
             Can't reach the storefront
           </Text>
-          <Text style={{ color: t.mutedForeground, fontSize: 14 }}>
+          <Text style={[styles.errorDetail, { color: t.mutedForeground }]}>
             {baseUrl}
           </Text>
-          <Text style={{ color: t.mutedForeground, fontSize: 14 }}>
+          <Text style={[styles.errorDetail, { color: t.mutedForeground }]}>
             {loadError}
           </Text>
-          <View style={{ gap: 8, width: 280 }}>
+          <View style={styles.errorActions}>
             <Button
               label="Retry"
               onPress={() => {
@@ -140,16 +129,7 @@ export default function Till() {
         accessibilityLabel="Settings (press and hold)"
         delayLongPress={HOLD_MS}
         onLongPress={() => setOverlay("pin")}
-        style={{
-          position: "absolute",
-          bottom: insets.bottom,
-          left: 0,
-          width: HOTSPOT_SIZE,
-          height: HOTSPOT_SIZE,
-          zIndex: 10,
-          elevation: 10,
-          backgroundColor: "transparent",
-        }}
+        style={[styles.hotspot, { bottom: insets.bottom }]}
       />
 
       {payment && (
@@ -172,3 +152,31 @@ export default function Till() {
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  container: { flex: 1 },
+  webView: { flex: 1 },
+  errorOverlay: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 32,
+    gap: 12,
+  },
+  errorTitle: { fontSize: 20, fontWeight: "600" },
+  errorDetail: { fontSize: 14 },
+  errorActions: { gap: 8, width: 280 },
+  hotspot: {
+    position: "absolute",
+    left: 0,
+    width: HOTSPOT_SIZE,
+    height: HOTSPOT_SIZE,
+    zIndex: 10,
+    elevation: 10,
+    backgroundColor: "transparent",
+  },
+});

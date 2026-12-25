@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Switch, TextInput, View } from "react-native";
+import { Alert, StyleSheet, Switch, TextInput, View } from "react-native";
 import { getBuildNumber, getVersion } from "react-native-device-info";
 import Sheet from "../ui/Sheet.tsx";
 import Button from "../ui/Button.tsx";
@@ -83,14 +83,13 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
             keyboardType="url"
             placeholder="https://backend.local"
             placeholderTextColor={t.mutedForeground}
-            style={{
-              color: t.foreground,
-              borderWidth: 1,
-              borderColor: t.border,
-              borderRadius: radius,
-              padding: spacing.md,
-              fontSize: 16,
-            }}
+            style={[
+              styles.input,
+              {
+                color: t.foreground,
+                borderColor: t.border,
+              },
+            ]}
           />
           {result && (
             <Notice tone={result.ok ? "success" : "error"}>
@@ -102,7 +101,9 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
             variant="secondary"
             loading={testing}
             disabled={!url.trim()}
-            onPress={() => void test()}
+            onPress={() => {
+              void test();
+            }}
           />
         </View>
       </Section>
@@ -134,3 +135,12 @@ export default function SettingsSheet({ onClose }: { onClose: () => void }) {
     </Sheet>
   );
 }
+
+const styles = StyleSheet.create({
+  input: {
+    borderWidth: 1,
+    borderRadius: radius,
+    padding: spacing.md,
+    fontSize: 16,
+  },
+});

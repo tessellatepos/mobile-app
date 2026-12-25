@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useAppStore, useStoreHydrated } from "./store/useAppStore.ts";
 import { useTheme } from "./theme.ts";
@@ -13,7 +13,7 @@ function Root() {
   );
 
   if (!hydrated) {
-    return <View style={{ flex: 1, backgroundColor: t.background }} />;
+    return <View style={[styles.loading, { backgroundColor: t.background }]} />;
   }
   return ready ? <Till /> : <Onboarding />;
 }
@@ -25,3 +25,7 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({
+  loading: { flex: 1 },
+});
