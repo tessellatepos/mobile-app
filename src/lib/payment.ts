@@ -115,6 +115,19 @@ function newPaymentAttemptId(): string {
   return `${Date.now().toString(36)}-${attemptCounter.toString(36)}-${random}`;
 }
 
+/**
+ * Runs a cleanup step without letting it replace the payment's own result.
+ * hideMockReaderUI returns undefined on Android, so a .catch() on the call
+ * itself would throw.
+ */
+async function cleanUp(label: string, step: () => unknown): Promise<void> {
+  try {
+    await step();
+  } catch (err) {
+    console.error(`Failed to ${label}`, err);
+  }
+}
+
 /** Runs one card payment on the reader and resolves with the Square payment id. */
 export async function runCardPayment(req: PaymentRequest): Promise<string> {
   if (!Number.isInteger(req.amountCents) || req.amountCents <= 0) {
@@ -180,18 +193,9 @@ export async function runCardPayment(req: PaymentRequest): Promise<string> {
     // Drop the credential as soon as the payment resolves, so a lost device
     // carries nothing that can charge a card.
     if (authorized) {
-      if (mockReaderShown) {
-        // On Android this returns undefined instead of a promise, so a
-        // .catch() here would throw over the payment's own result.
-        try {
-          await hideMockReaderUI();
-        } catch (err) {
-          console.error("Failed to hide mock reader UI", err);
-        }
-      }
-      await deauthorize().catch((err) =>
-        console.error("Failed to deauthorize Square SDK", err),
-      );
+      if (mockReaderShown)
+        await cleanUp("hide mock reader UI", hideMockReaderUI);
+      await cleanUp("deauthorize Square SDK", deauthorize);
     }
   }
 }

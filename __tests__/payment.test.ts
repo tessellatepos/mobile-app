@@ -379,6 +379,20 @@ describe("runCardPayment", () => {
       runCardPayment({ ...baseRequest, mockReader: true }),
     ).resolves.toBe("pay-abc");
   });
+
+  it("does not fail payment if cleanup calls throw synchronously", async () => {
+    mockTokenFetch();
+    const fail = () => {
+      throw new Error("native module missing");
+    };
+    (hideMockReaderUI as jest.Mock).mockImplementationOnce(fail);
+    (deauthorize as jest.Mock).mockImplementationOnce(fail);
+
+    await expect(
+      runCardPayment({ ...baseRequest, mockReader: true }),
+    ).resolves.toBe("pay-abc");
+    expect(deauthorize).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("cancelReaderPayment", () => {
