@@ -104,4 +104,4 @@ The `IOS_EXPORT_METHOD` repo variable must match the profile type:
 
 ## License
 
-AGPL-3.0-only
+[AGPL-3.0-only](LICENSE)
