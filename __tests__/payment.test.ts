@@ -25,6 +25,13 @@ const baseRequest: PaymentRequest = {
   mockReader: false,
 };
 
+const tokenBody = {
+  accessToken: "sq-access-123",
+  locationId: "LOC_1",
+  expiresAt: null,
+  environment: "sandbox",
+};
+
 function mockTokenFetch(
   overrides: Partial<{
     ok: boolean;
@@ -32,16 +39,7 @@ function mockTokenFetch(
     body: Record<string, unknown>;
   }> = {},
 ) {
-  const {
-    ok = true,
-    status = 200,
-    body = {
-      accessToken: "sq-access-123",
-      locationId: "LOC_1",
-      expiresAt: null,
-      environment: "sandbox",
-    },
-  } = overrides;
+  const { ok = true, status = 200, body = tokenBody } = overrides;
   globalThis.fetch = jest.fn(async () => ({
     ok,
     status,
@@ -206,6 +204,53 @@ describe("runCardPayment", () => {
     expect(deauthorize).toHaveBeenCalledTimes(1);
   });
 
+  it.each([{ currencyCode: "USD" }, { currency: "USD" }])(
+    "charges the backend's currency over the SDK's sandbox placeholder %j",
+    async (placeholder) => {
+      mockTokenFetch({ body: { ...tokenBody, currency: "CAD" } });
+      (getAuthorizedLocation as jest.Mock).mockResolvedValue({
+        id: "LOC_1",
+        name: "sandbox",
+        ...placeholder,
+      });
+      await runCardPayment(baseRequest);
+      expect(startPayment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          amountMoney: { amount: 1599, currencyCode: "CAD" },
+        }),
+        expect.anything(),
+      );
+    },
+  );
+
+  it("falls back to the SDK's currency when the backend has none", async () => {
+    mockTokenFetch({ body: { ...tokenBody, currency: null } });
+    (getAuthorizedLocation as jest.Mock).mockResolvedValue({
+      id: "LOC_1",
+      currencyCode: "CAD",
+    });
+    await runCardPayment(baseRequest);
+    expect(startPayment).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amountMoney: { amount: 1599, currencyCode: "CAD" },
+      }),
+      expect.anything(),
+    );
+  });
+
+  it.each([
+    [{ currency: "XYZ" }, { id: "LOC_1", currencyCode: "USD" }, /currency/i],
+    [{ currency: "CAD" }, { id: "OTHER", currencyCode: "CAD" }, /location/i],
+  ] as const)(
+    "refuses backend currency %j with location %j",
+    async (extra, location, message) => {
+      mockTokenFetch({ body: { ...tokenBody, ...extra } });
+      (getAuthorizedLocation as jest.Mock).mockResolvedValue(location);
+      await expect(runCardPayment(baseRequest)).rejects.toThrow(message);
+      expect(startPayment).not.toHaveBeenCalled();
+    },
+  );
+
   it("refuses missing ids even when both are absent", async () => {
     mockTokenFetch({ body: { accessToken: "token" } });
     (getAuthorizedLocation as jest.Mock).mockResolvedValue({
@@ -311,6 +356,18 @@ describe("runCardPayment", () => {
 
     expect(hideMockReaderUI).toHaveBeenCalledTimes(1);
     expect(deauthorize).toHaveBeenCalledTimes(1);
+  });
+
+  // Android's hideMockReaderUI returns undefined, not a promise.
+  it("keeps the payment's own result when hideMockReaderUI returns undefined", async () => {
+    mockTokenFetch();
+    (hideMockReaderUI as jest.Mock).mockReturnValue(undefined);
+    const request = { ...baseRequest, mockReader: true };
+
+    await expect(runCardPayment(request)).resolves.toBe("pay-abc");
+    (startPayment as jest.Mock).mockRejectedValue(new Error("Card declined"));
+    await expect(runCardPayment(request)).rejects.toThrow("Card declined");
+    expect(deauthorize).toHaveBeenCalledTimes(2);
   });
 
   it("does not fail payment if cleanup calls throw", async () => {
