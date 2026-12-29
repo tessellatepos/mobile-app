@@ -17,6 +17,8 @@ import {
 type MobileTokenResponse = {
   accessToken: string;
   locationId: string;
+  // Missing from older backends; null until the location has been synced.
+  currency?: string | null;
   expiresAt: string | null;
   environment: "sandbox" | "production";
 };
@@ -66,21 +68,32 @@ async function fetchMobileToken(
   return (await response.json()) as MobileTokenResponse;
 }
 
-// The SDK declares currencyCode (Android), but iOS sends currency.
-// Both native implementations can also resolve with no location.
-function locationCurrency(
+/**
+ * Picks the currency to charge in. The backend's value comes from Square's
+ * Locations API and wins: in sandbox the reader SDK reports a placeholder USD
+ * store whatever the real currency is. The SDK's value is the fallback when
+ * the backend sends none.
+ */
+function chargeCurrency(
   location: { id: unknown; currencyCode?: unknown; currency?: unknown } | null,
-  locationId: string,
+  token: MobileTokenResponse,
 ): CurrencyCode {
-  if (!locationId || location?.id !== locationId) {
+  // Both native implementations can resolve with no location.
+  if (!token.locationId || location?.id !== token.locationId) {
     throw new Error(
       "Could not verify the Square location. Check the reader pairing.",
     );
   }
-  const code =
-    "currencyCode" in location ? location.currencyCode : location.currency;
-  const currency = Object.values(CurrencyCode).find((value) => value === code);
-  if (!currency || ("currency" in location && location.currency !== currency)) {
+  // The SDK declares currencyCode (Android), but iOS sends currency.
+  const codes = token.currency
+    ? [token.currency]
+    : [location.currencyCode, location.currency].filter(
+        (code) => code !== undefined,
+      );
+  const currency = Object.values(CurrencyCode).find(
+    (value) => value === codes[0],
+  );
+  if (!currency || codes.some((code) => code !== currency)) {
     throw new Error(
       "Could not verify the Square location’s currency. Check the location settings.",
     );
@@ -100,6 +113,19 @@ function newPaymentAttemptId(): string {
   attemptCounter += 1;
   const random = Math.random().toString(36).slice(2, 10);
   return `${Date.now().toString(36)}-${attemptCounter.toString(36)}-${random}`;
+}
+
+/**
+ * Runs a cleanup step without letting it replace the payment's own result.
+ * hideMockReaderUI returns undefined on Android, so a .catch() on the call
+ * itself would throw.
+ */
+async function cleanUp(label: string, step: () => unknown): Promise<void> {
+  try {
+    await step();
+  } catch (err) {
+    console.error(`Failed to ${label}`, err);
+  }
 }
 
 /** Runs one card payment on the reader and resolves with the Square payment id. */
@@ -129,7 +155,7 @@ export async function runCardPayment(req: PaymentRequest): Promise<string> {
 
     const location = await getAuthorizedLocation();
     checkCanceled();
-    const currencyCode = locationCurrency(location, token.locationId);
+    const currencyCode = chargeCurrency(location, token);
 
     // The mock reader is sandbox-only; opening it in production makes the
     // SDK throw.
@@ -167,14 +193,9 @@ export async function runCardPayment(req: PaymentRequest): Promise<string> {
     // Drop the credential as soon as the payment resolves, so a lost device
     // carries nothing that can charge a card.
     if (authorized) {
-      if (mockReaderShown) {
-        await hideMockReaderUI().catch((err) =>
-          console.error("Failed to hide mock reader UI", err),
-        );
-      }
-      await deauthorize().catch((err) =>
-        console.error("Failed to deauthorize Square SDK", err),
-      );
+      if (mockReaderShown)
+        await cleanUp("hide mock reader UI", hideMockReaderUI);
+      await cleanUp("deauthorize Square SDK", deauthorize);
     }
   }
 }
