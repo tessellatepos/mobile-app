@@ -2,7 +2,7 @@
   "name": "@tessellatepos/mobile-app",
   "author": "Tessellate POS <tessellate@travisfriesen.ca>",
   "license": "AGPL-3.0-only",
-  "version": "0.0.3-alpha",
+  "version": "0.0.4-alpha",
   "private": true,
   "scripts": {
     "android": "react-native run-android",
@@ -15,7 +15,7 @@
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^3.0.1",
-    "@tessellatepos/sdk": "0.0.3-alpha",
+    "@tessellatepos/sdk": "0.0.4-alpha",
     "mobile-payments-sdk-react-native": "2026.10.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",

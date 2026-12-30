@@ -196,8 +196,8 @@ importers:
         specifier: ^3.0.1
         version: 3.1.1(patch_hash=5854ffb7339770700753f2395dd035a5c1092fbfcbab642b9ab33d6bbfd96986)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
       '@tessellatepos/sdk':
-        specifier: 0.0.3-alpha
-        version: 0.0.3-alpha
+        specifier: 0.0.4-alpha
+        version: 0.0.4-alpha
       mobile-payments-sdk-react-native:
         specifier: 2026.10.1
         version: 2026.10.1(patch_hash=f45cfcbad11a9c54f6dada8761acddf02beb57b09e6e127495c1f46832058b29)(react-native@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(@react-native-community/cli@20.2.0(supports-color@8.1.1)(typescript@6.0.3))(@react-native/metro-config@0.88.1(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1))(@types/react@19.3.0)(react@19.3.1)(supports-color@8.1.1))(react@19.3.1)
@@ -1498,8 +1498,8 @@ packages:
   '@sinonjs/fake-timers@15.5.0':
     resolution: {integrity: sha512-i7HpIYIsUmdSTQbtBjs2b3VqMgDsVDWfzVPV3MuUrXVqJNZmzFB8YJeM9SPms2bGg5zg7HvKH31sPS1WoLLRFg==}
 
-  '@tessellatepos/sdk@0.0.3-alpha':
-    resolution: {integrity: sha512-lgbuajTvKLz4WOOPXA+7wV8FBCK6KVLPO+SWdmsXnjqtP8K07zLVzbN3Sx/T0LB5I8nDA3dr3+pu94bsXf6aYg==}
+  '@tessellatepos/sdk@0.0.4-alpha':
+    resolution: {integrity: sha512-WpDhnD2yZKIPQdbMg7nWWQ1JEaO/9MCeWjgZ+Wwe2L1On67nlNnZ9GW+qkVlvjw9cSnMRlLxGt8KPDRHUi02bQ==}
 
   '@types/babel__core@7.20.5':
     resolution: {integrity: sha512-qoQprZvz5wQFJwMDqeseRXWv3rqMvhgpbXFfVyWhbx9X47POIA6i/+dXefEmZKoAgOaTdaIgNSMqMIU61yRyzA==}
@@ -5888,7 +5888,7 @@ snapshots:
     dependencies:
       '@sinonjs/commons': 3.0.1
 
-  '@tessellatepos/sdk@0.0.3-alpha': {}
+  '@tessellatepos/sdk@0.0.4-alpha': {}
 
   '@types/babel__core@7.20.5':
     dependencies:
